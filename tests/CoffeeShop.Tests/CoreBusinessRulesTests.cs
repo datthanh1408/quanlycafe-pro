@@ -250,6 +250,24 @@ public class CoreBusinessRulesTests : IDisposable
     }
 
     [Fact]
+    public void VietQrService_DefaultsToVietinBank_VoVanThanhDat_WhenSettingsAreDefault()
+    {
+        var vietQrService = new VietQrService();
+        var store = new StoreSettingsDto(); // default settings
+
+        var payload = vietQrService.GenerateOrderQr(store, 65000m, "CF-261109-0099");
+
+        Assert.Equal("ICB", payload.BankCode);
+        Assert.Equal("104878263950", payload.AccountNumber);
+        Assert.Equal("VO VAN THANH DAT", payload.AccountHolder);
+        Assert.Equal("/images/vietinbank-qr.jpg", payload.StaticShopQrUrl);
+        Assert.Contains("ICB-104878263950-compact2.png", payload.QrImageUrl);
+        Assert.Contains("amount=65000", payload.QrImageUrl);
+        Assert.Contains("VO%20VAN%20THANH%20DAT", payload.QrImageUrl);
+        Assert.Contains("TT%20CF-261109-0099", payload.QrImageUrl);
+    }
+
+    [Fact]
     public async Task TableService_ReflectsReservationByTimeSlot_AndDetectsOverlappingBookingConflicts()
     {
         var tableService = new TableService(_db, _settingService, new FakeHubContext());

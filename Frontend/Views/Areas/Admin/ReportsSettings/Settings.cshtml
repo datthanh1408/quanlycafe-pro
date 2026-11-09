@@ -240,27 +240,40 @@
                                 <div class="col-12">
                                     <label class="form-label fw-semibold">Ngân hàng thụ hưởng (VietQR)</label>
                                     <input type="text" name="BankName" class="form-control" value="@f.BankName" maxlength="120"
-                                           placeholder="VD: MB - MBBank, VCB - Vietcombank, TCB - Techcombank, ACB..." />
-                                    <div class="form-text">Hỗ trợ mã ngắn chuẩn Napas: <code>MB</code>, <code>VCB</code>, <code>TCB</code>, <code>ICB</code>, <code>BIDV</code>, <code>ACB</code>, <code>VPB</code>, <code>TPB</code>, <code>STB</code>.</div>
+                                           placeholder="VD: VietinBank - CN HUE - PGD HUONG TRA, MB, VCB, TCB, ACB..." />
+                                    <div class="form-text">Hỗ trợ mã ngắn chuẩn Napas: <code>ICB</code> (VietinBank), <code>MB</code>, <code>VCB</code>, <code>TCB</code>, <code>BIDV</code>, <code>ACB</code>, <code>VPB</code>, <code>TPB</code>, <code>STB</code>.</div>
                                 </div>
                                 <div class="col-12 col-sm-6">
                                     <label class="form-label fw-semibold">Số Tài khoản nhận tiền</label>
-                                    <input type="text" name="BankAccountNumber" class="form-control font-monospace fw-bold" value="@f.BankAccountNumber" maxlength="50" placeholder="0988776655" />
+                                    <input type="text" name="BankAccountNumber" class="form-control font-monospace fw-bold" value="@f.BankAccountNumber" maxlength="50" placeholder="104878263950" />
                                 </div>
                                 <div class="col-12 col-sm-6">
                                     <label class="form-label fw-semibold">Tên Chủ Tài khoản (Không dấu, In hoa)</label>
-                                    <input type="text" name="BankAccountHolder" class="form-control text-uppercase fw-bold" value="@f.BankAccountHolder" maxlength="120" placeholder="DAT MOC COFFEE" />
+                                    <input type="text" name="BankAccountHolder" class="form-control text-uppercase fw-bold" value="@f.BankAccountHolder" maxlength="120" placeholder="VO VAN THANH DAT" />
                                 </div>
                             </div>
                         </div>
                         <div class="col-12 col-md-5 text-center">
+                            @{
+                                var previewBank = f.GetBankShortCode();
+                                var previewAcc = string.IsNullOrWhiteSpace(f.BankAccountNumber) ? "104878263950" : f.BankAccountNumber.Trim();
+                                var previewHolder = string.IsNullOrWhiteSpace(f.BankAccountHolder) ? "VO VAN THANH DAT" : f.BankAccountHolder.Trim().ToUpperInvariant();
+                            }
                             <div class="border border-primary rounded-4 p-3 bg-light">
                                 <div class="small fw-bold text-primary mb-2">Xem trước Mã VietQR Động (Mẫu 55.000 ₫)</div>
-                                <img src="https://img.vietqr.io/image/MB-@(string.IsNullOrWhiteSpace(f.BankAccountNumber) ? "0988776655" : f.BankAccountNumber.Trim())-compact2.png?amount=55000&addInfo=TT%20CF-DEMO&accountName=@Uri.EscapeDataString(string.IsNullOrWhiteSpace(f.BankAccountHolder) ? "DAT MOC COFFEE" : f.BankAccountHolder)"
+                                <img src="https://img.vietqr.io/image/@(previewBank)-@(previewAcc)-compact2.png?amount=55000&addInfo=TT%20CF-DEMO&accountName=@Uri.EscapeDataString(previewHolder)"
                                      alt="VietQR Preview"
                                      class="rounded-3 border bg-white p-1 shadow-sm"
                                      style="max-height: 175px; object-fit: contain;" />
                                 <div class="small text-muted mt-2">Tự động in trên Hóa đơn K80, Quầy POS &amp; Đặt món Online</div>
+                                @if (!string.IsNullOrWhiteSpace(f.QrImageUrl))
+                                {
+                                    <div class="mt-2 pt-2 border-top">
+                                        <a href="@f.QrImageUrl" target="_blank" class="small text-decoration-none fw-semibold">
+                                            <i class="bi bi-card-image me-1"></i>Xem ảnh QR gốc của quán
+                                        </a>
+                                    </div>
+                                }
                             </div>
                         </div>
                     </div>

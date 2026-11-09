@@ -9,10 +9,11 @@ public class VietQrPayloadDto
 {
     public string QrImageUrl { get; set; } = string.Empty;
     public string FallbackSvgDataUri { get; set; } = string.Empty;
-    public string BankCode { get; set; } = "MB";
-    public string BankName { get; set; } = "MBBank";
-    public string AccountNumber { get; set; } = string.Empty;
-    public string AccountHolder { get; set; } = string.Empty;
+    public string StaticShopQrUrl { get; set; } = "/images/vietinbank-qr.jpg";
+    public string BankCode { get; set; } = "ICB";
+    public string BankName { get; set; } = "VietinBank";
+    public string AccountNumber { get; set; } = "104878263950";
+    public string AccountHolder { get; set; } = "VO VAN THANH DAT";
     public decimal Amount { get; set; }
     public string TransferContent { get; set; } = string.Empty;
 }
@@ -28,10 +29,10 @@ public class VietQrService : IVietQrService
 {
     private static readonly List<(string Code, string Name)> SupportedBanks = new()
     {
+        ("ICB", "VietinBank - Công thương VN (970415)"),
         ("MB", "MBBank - Ngân hàng Quân Đội (970422)"),
         ("VCB", "Vietcombank - Ngoại thương VN (970436)"),
         ("TCB", "Techcombank - Kỹ thương VN (970407)"),
-        ("ICB", "VietinBank - Công thương VN (970415)"),
         ("BIDV", "BIDV - Đầu tư & Phát triển VN (970418)"),
         ("ACB", "ACB - Ngân hàng Á Châu (970416)"),
         ("VPB", "VPBank - Việt Nam Thịnh Vượng (970432)"),
@@ -44,9 +45,9 @@ public class VietQrService : IVietQrService
     public VietQrPayloadDto GenerateOrderQr(StoreSettingsDto store, decimal amount, string orderCode)
     {
         var bankCode = ResolveBankCode(store.BankName);
-        var bankName = !string.IsNullOrWhiteSpace(store.BankName) ? store.BankName : "MBBank (Ngân hàng Quân Đội)";
-        var accountNo = !string.IsNullOrWhiteSpace(store.BankAccountNumber) ? store.BankAccountNumber.Trim() : "0988776655";
-        var accountHolder = !string.IsNullOrWhiteSpace(store.BankAccountHolder) ? store.BankAccountHolder.Trim().ToUpperInvariant() : "DAT MOC COFFEE";
+        var bankName = !string.IsNullOrWhiteSpace(store.BankName) ? store.BankName : "VietinBank - CN HUE - PGD HUONG TRA";
+        var accountNo = !string.IsNullOrWhiteSpace(store.BankAccountNumber) ? store.BankAccountNumber.Trim() : "104878263950";
+        var accountHolder = !string.IsNullOrWhiteSpace(store.BankAccountHolder) ? store.BankAccountHolder.Trim().ToUpperInvariant() : "VO VAN THANH DAT";
         var cleanAmount = Math.Max(0, Math.Round(amount, 0));
         var content = string.IsNullOrWhiteSpace(orderCode) ? "DATMOC CAFE" : $"TT {orderCode.Trim()}";
 
@@ -64,6 +65,7 @@ public class VietQrService : IVietQrService
         {
             QrImageUrl = vietQrUrl,
             FallbackSvgDataUri = fallbackSvg,
+            StaticShopQrUrl = !string.IsNullOrWhiteSpace(store.QrImageUrl) ? store.QrImageUrl : "/images/vietinbank-qr.jpg",
             BankCode = bankCode,
             BankName = bankName,
             AccountNumber = accountNo,
@@ -84,7 +86,7 @@ public class VietQrService : IVietQrService
     private static string ResolveBankCode(string? bankNameOrCode)
     {
         if (string.IsNullOrWhiteSpace(bankNameOrCode))
-            return "MB";
+            return "ICB";
 
         var upper = bankNameOrCode.Trim().ToUpperInvariant();
         foreach (var (code, _) in SupportedBanks)
@@ -93,15 +95,16 @@ public class VietQrService : IVietQrService
                 return code;
         }
 
+        if (upper.Contains("VIETINBANK") || upper.Contains("ICB") || upper.Contains("CTG")) return "ICB";
         if (upper.Contains("VIETCOMBANK") || upper.Contains("VCB")) return "VCB";
         if (upper.Contains("TECHCOMBANK") || upper.Contains("TCB")) return "TCB";
-        if (upper.Contains("VIETINBANK") || upper.Contains("ICB")) return "ICB";
         if (upper.Contains("BIDV")) return "BIDV";
         if (upper.Contains("ACB")) return "ACB";
         if (upper.Contains("VPBANK") || upper.Contains("VPB")) return "VPB";
         if (upper.Contains("TPBANK") || upper.Contains("TPB")) return "TPB";
         if (upper.Contains("SACOMBANK") || upper.Contains("STB")) return "STB";
-        return "MB";
+        if (upper.Contains("MBBANK") || upper.Contains("MB")) return "MB";
+        return "ICB";
     }
 
     private static string BuildDeterministicQrSvgDataUri(string seedText, string topLabel, string bottomLabel)
