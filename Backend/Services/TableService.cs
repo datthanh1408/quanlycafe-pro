@@ -11,7 +11,8 @@ namespace CoffeeShop.Services;
 
 public interface ITableService
 {
-    Task<List<Table3DDto>> GetTablesFor3DAsync(string? zone = null);
+    Task<List<Table3DDto>> GetTablesFor3DAsync(string? zone = null, DateTime? targetTimeUtc = null);
+    Task<(bool HasConflict, string? ConflictMessage)> CheckReservationConflictAsync(int tableId, DateTime reservedAtUtc, int? excludeReservationId = null);
     Task<Order?> GetOpenOrderByTableAsync(int tableId);
     Task<(bool Success, string? ErrorMessage)> ChangeTableStatusAsync(int tableId, TableStatus newStatus, string actorName);
     Task<(bool Success, string? ErrorMessage)> TransferTableAsync(int fromTableId, int toTableId, string actorName);
@@ -32,11 +33,15 @@ public class TableService : ITableService
         _hub = hub;
     }
 
-    public async Task<List<Table3DDto>> GetTablesFor3DAsync(string? zone = null)
+    public async Task<List<Table3DDto>> GetTablesFor3DAsync(string? zone = null, DateTime? targetTimeUtc = null)
     {
         var settings = await _settingService.GetStoreSettingsAsync();
         var nowUtc = DateTime.UtcNow;
-        var holdWindowEnd = nowUtc.AddMinutes(settings.ReservationHoldMinutes);
+        var evalUtc = targetTimeUtc ?? nowUtc;
+        var holdMinutes = Math.Max(60, settings.ReservationHoldMinutes);
+        var windowStart = evalUtc.AddMinutes(-holdMinutes);
+        var windowEnd = evalUtc.AddMinutes(holdMinutes);
+        bool isNearRealTime = Math.Abs((evalUtc - nowUtc).TotalMinutes) <= 60;
 
         var query = _db.CafeTables
             .AsNoTracking()
@@ -54,20 +59,22 @@ public class TableService : ITableService
 
         var tableIds = tables.Select(t => t.Id).ToList();
 
-        var openOrders = await _db.Orders
-            .AsNoTracking()
-            .Where(o => o.TableId.HasValue &&
-                        tableIds.Contains(o.TableId.Value) &&
-                        o.Status != OrderStatus.Completed &&
-                        o.Status != OrderStatus.Cancelled)
-            .ToListAsync();
+        var openOrders = isNearRealTime
+            ? await _db.Orders
+                .AsNoTracking()
+                .Where(o => o.TableId.HasValue &&
+                            tableIds.Contains(o.TableId.Value) &&
+                            o.Status != OrderStatus.Completed &&
+                            o.Status != OrderStatus.Cancelled)
+                .ToListAsync()
+            : new List<Order>();
 
-        var upcomingReservations = await _db.TableReservations
+        var matchingReservations = await _db.TableReservations
             .AsNoTracking()
             .Where(r => tableIds.Contains(r.TableId) &&
-                        r.Status == ReservationStatus.Confirmed &&
-                        r.ReservedAt >= nowUtc.AddMinutes(-15) &&
-                        r.ReservedAt <= holdWindowEnd)
+                        (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.Pending) &&
+                        r.ReservedAt >= windowStart &&
+                        r.ReservedAt <= windowEnd)
             .OrderBy(r => r.ReservedAt)
             .ToListAsync();
 
@@ -76,16 +83,32 @@ public class TableService : ITableService
         foreach (var t in tables)
         {
             var openOrder = openOrders.FirstOrDefault(o => o.TableId == t.Id);
-            var nearRes = upcomingReservations.FirstOrDefault(r => r.TableId == t.Id);
+            var nearRes = matchingReservations.FirstOrDefault(r => r.TableId == t.Id);
 
-            var effectiveStatus = t.Status;
-            if (openOrder != null)
+            TableStatus effectiveStatus;
+            if (isNearRealTime)
             {
-                effectiveStatus = TableStatus.Occupied;
+                effectiveStatus = t.Status;
+                if (openOrder != null)
+                {
+                    effectiveStatus = TableStatus.Occupied;
+                }
+                else if (nearRes != null)
+                {
+                    effectiveStatus = TableStatus.Reserved;
+                }
             }
-            else if (nearRes != null && effectiveStatus == TableStatus.Available)
+            else
             {
-                effectiveStatus = TableStatus.Reserved;
+                // Khi xem lịch đặt bàn ở khung giờ tương lai: hiển thị thực tế theo lịch đặt của khung giờ đó
+                effectiveStatus = nearRes != null ? TableStatus.Reserved : TableStatus.Available;
+            }
+
+            string? resInfo = null;
+            if (nearRes != null)
+            {
+                var statusBadge = nearRes.Status == ReservationStatus.Confirmed ? "Đã xác nhận" : "Chờ duyệt";
+                resInfo = $"{nearRes.CustomerName} ({FormatHelper.DateTimeVn(nearRes.ReservedAt, "HH:mm dd/MM")} • {nearRes.PartySize} khách - {statusBadge})";
             }
 
             result.Add(new Table3DDto
@@ -102,13 +125,51 @@ public class TableService : ITableService
                 ActiveOrderCode = openOrder?.Code,
                 ActiveOrderTotal = openOrder?.Total,
                 ActiveOrderStatus = openOrder?.Status.GetDisplayName(),
-                UpcomingReservationInfo = nearRes != null
-                    ? $"{nearRes.CustomerName} ({FormatHelper.DateTimeVn(nearRes.ReservedAt, "HH:mm")})"
-                    : null
+                UpcomingReservationInfo = resInfo
             });
         }
 
         return result;
+    }
+
+    public async Task<(bool HasConflict, string? ConflictMessage)> CheckReservationConflictAsync(
+        int tableId,
+        DateTime reservedAtUtc,
+        int? excludeReservationId = null)
+    {
+        var settings = await _settingService.GetStoreSettingsAsync();
+        var holdMinutes = Math.Max(60, settings.ReservationHoldMinutes);
+        var windowStart = reservedAtUtc.AddMinutes(-holdMinutes);
+        var windowEnd = reservedAtUtc.AddMinutes(holdMinutes);
+
+        var conflict = await _db.TableReservations
+            .AsNoTracking()
+            .Include(r => r.Table)
+            .Where(r => r.TableId == tableId &&
+                        (excludeReservationId == null || r.Id != excludeReservationId.Value) &&
+                        (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed) &&
+                        r.ReservedAt >= windowStart &&
+                        r.ReservedAt <= windowEnd)
+            .OrderBy(r => r.ReservedAt)
+            .FirstOrDefaultAsync();
+
+        if (conflict != null)
+        {
+            var conflictVn = FormatHelper.DateTimeVn(conflict.ReservedAt, "HH:mm ngày dd/MM/yyyy");
+            return (true, $"Bàn {conflict.Table?.Code} đã có lịch đặt lúc {conflictVn} (giữ chỗ {holdMinutes} phút). Vui lòng chọn bàn khác hoặc đổi khung giờ.");
+        }
+
+        // Nếu đặt sát giờ hiện tại (<= 45 phút), kiểm tra xem bàn có đang có khách ngồi không
+        if (reservedAtUtc <= DateTime.UtcNow.AddMinutes(45))
+        {
+            var openOrder = await GetOpenOrderByTableAsync(tableId);
+            if (openOrder != null)
+            {
+                return (true, $"Bàn hiện đang có khách sử dụng (đơn {openOrder.Code}). Vui lòng chọn bàn trống khác hoặc đặt khung giờ muộn hơn.");
+            }
+        }
+
+        return (false, null);
     }
 
     public async Task<Order?> GetOpenOrderByTableAsync(int tableId)

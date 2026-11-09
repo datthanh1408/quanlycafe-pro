@@ -1,12 +1,27 @@
 @model CheckoutPageVm
 @using System.Text.Json
+@inject CoffeeShop.Services.IVietQrService VietQrService
 @{
-    ViewData["Title"] = "Xác nhận Đặt hàng";
+    ViewData["Title"] = "Xác nhận Gọi món & Thanh toán";
     var tablesJson = JsonSerializer.Serialize(Model.Tables3D, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+    var tableQrCode = ViewBag.TableQrCode as string;
+    var tableQrZone = ViewBag.TableQrZone as string;
+    var previewQr = VietQrService.GenerateOrderQr(Model.Store, Model.Cart.Total, "DON MOI");
 }
 
 <div class="container py-4 py-lg-5">
-    <h1 class="h3 fw-bold font-display mb-4">Hoàn tất Đặt hàng</h1>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <div>
+            <span class="text-accent fw-bold small text-uppercase">Hoàn tất đơn hàng nhanh (1-Chạm)</span>
+            <h1 class="h3 fw-bold font-display mb-0">Xác nhận Gọi món &amp; Thanh toán</h1>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(tableQrCode))
+        {
+            <span class="badge bg-success px-3 py-2 fs-6">
+                <i class="bi bi-qr-code-scan me-1"></i>Đang ngồi tại Bàn @tableQrCode (@tableQrZone)
+            </span>
+        }
+    </div>
 
     <form method="post" action="/checkout" id="checkoutForm">
         @Html.AntiForgeryToken()
@@ -16,97 +31,110 @@
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-                    <h2 class="h5 fw-bold mb-3">1. Thông tin người đặt</h2>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
-
-                    <div class="row g-3 mb-4">
-                        <div class="col-sm-7">
-                            <label asp-for="Form.CustomerName" class="form-label small fw-semibold">Họ và tên *</label>
-                            <input asp-for="Form.CustomerName" class="form-control" />
-                            <span asp-validation-for="Form.CustomerName" class="text-danger small"></span>
-                        </div>
-                        <div class="col-sm-5">
-                            <label asp-for="Form.Phone" class="form-label small fw-semibold">Số điện thoại *</label>
-                            <input asp-for="Form.Phone" class="form-control" />
-                            <span asp-validation-for="Form.Phone" class="text-danger small"></span>
-                        </div>
-                    </div>
-
-                    <h2 class="h5 fw-bold mb-3">2. Hình thức nhận món</h2>
+                    <h2 class="h5 fw-bold mb-3">1. Hình thức phục vụ</h2>
                     <div class="row g-2 mb-3">
-                        <div class="col-sm-4">
-                            <input type="radio" class="btn-check chk-order-type" asp-for="Form.OrderType" id="otTakeAway" value="@OrderType.TakeAway" />
-                            <label class="btn btn-outline-coffee w-100 py-2" for="otTakeAway">
-                                <i class="bi bi-bag-check me-1"></i> Mang đi
-                            </label>
-                        </div>
-                        <div class="col-sm-4">
+                        <div class="col-sm-6">
                             <input type="radio" class="btn-check chk-order-type" asp-for="Form.OrderType" id="otDineIn" value="@OrderType.DineIn" />
-                            <label class="btn btn-outline-coffee w-100 py-2" for="otDineIn">
-                                <i class="bi bi-badge-3d me-1"></i> Tại quán (3D)
+                            <label class="btn btn-outline-coffee w-100 py-3 fw-semibold" for="otDineIn">
+                                <i class="bi bi-cup-hot-fill me-2 fs-5"></i>Dùng tại bàn (Chọn bàn 3D)
                             </label>
                         </div>
-                        <div class="col-sm-4">
-                            <input type="radio" class="btn-check chk-order-type" asp-for="Form.OrderType" id="otDelivery" value="@OrderType.Delivery" />
-                            <label class="btn btn-outline-coffee w-100 py-2" for="otDelivery">
-                                <i class="bi bi-bicycle me-1"></i> Giao hàng
+                        <div class="col-sm-6">
+                            <input type="radio" class="btn-check chk-order-type" asp-for="Form.OrderType" id="otTakeAway" value="@OrderType.TakeAway" />
+                            <label class="btn btn-outline-coffee w-100 py-3 fw-semibold" for="otTakeAway">
+                                <i class="bi bi-bag-check-fill me-2 fs-5"></i>Mang đi (Nhận tại quầy)
                             </label>
                         </div>
                     </div>
 
                     <!-- Chọn bàn trống trên Sơ đồ 3D khi chọn Tại quán -->
-                    <div id="dineIn3DSection" class="mb-3" style="display: none;">
-                        <label asp-for="Form.TableId" class="form-label small fw-semibold">Chọn bàn trống trên Sơ đồ 3D (Tùy chọn – màu xanh lá là bàn trống)</label>
+                    <div id="dineIn3DSection" class="mb-4" style="display: none;">
+                        <label asp-for="Form.TableId" class="form-label small fw-semibold">
+                            Chọn bàn phục vụ (Chạm trực tiếp bàn màu xanh lá trên không gian 3D bên dưới)
+                        </label>
                         <select asp-for="Form.TableId" id="checkoutTableSelect" class="form-select mb-2">
-                            <option value="">-- Tự chọn bàn khi đến quán hoặc click bàn xanh trên 3D --</option>
-                            @foreach (var t in Model.Tables3D.Where(x => x.Status == TableStatus.Available))
+                            <option value="">-- Click bàn trên sơ đồ 3D hoặc chọn tại đây --</option>
+                            @foreach (var t in Model.Tables3D)
                             {
-                                <option value="@t.Id">@t.Code – @t.Zone (@t.Capacity chỗ) [Trống]</option>
+                                var canPick = t.Status == TableStatus.Available || t.Id == Model.Form.TableId;
+                                <option value="@t.Id" disabled="@(!canPick)" selected="@(Model.Form.TableId == t.Id)">
+                                    @t.Code – @t.Zone (@t.Capacity ghế) [@t.StatusText]
+                                </option>
                             }
                         </select>
-                        <div class="three-floorplan-stage" id="checkoutFloor3D" style="height: 340px;">
+                        <div class="three-floorplan-stage rounded-3 overflow-hidden" id="checkoutFloor3D" style="height: 350px;">
                             <div id="checkoutFloorTooltip" class="three-tooltip"></div>
                         </div>
                     </div>
 
-                    <!-- Địa chỉ Giao hàng -->
-                    <div id="deliveryAddressSection" class="mb-3" style="display: none;">
-                        <label asp-for="Form.DeliveryAddress" class="form-label small fw-semibold">Địa chỉ nhận giao hàng *</label>
-                        <input asp-for="Form.DeliveryAddress" class="form-control" placeholder="Số nhà, tên đường, phường, quận..." />
-                        <span asp-validation-for="Form.DeliveryAddress" class="text-danger small"></span>
-                        <div class="form-text">
-                            Phí giao hàng: <strong>@FormatHelper.Vnd(Model.Store.ShippingFee)</strong> (Miễn phí cho đơn từ <strong>@FormatHelper.Vnd(Model.Store.FreeShippingThreshold)</strong>).
+                    <h2 class="h5 fw-bold mb-3">2. Thông tin người nhận &amp; Tích điểm</h2>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-7">
+                            <label asp-for="Form.CustomerName" class="form-label small fw-semibold">Tên khách / Tên gọi tại bàn *</label>
+                            <input asp-for="Form.CustomerName" class="form-control" placeholder="VD: Anh Minh / Khách bàn T1-01" />
+                            <span asp-validation-for="Form.CustomerName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-5">
+                            <label asp-for="Form.Phone" class="form-label small fw-semibold">Số điện thoại liên hệ / tích điểm *</label>
+                            <input asp-for="Form.Phone" class="form-control" placeholder="0912345678" />
+                            <span asp-validation-for="Form.Phone" class="text-danger small"></span>
                         </div>
                     </div>
 
-                    <h2 class="h5 fw-bold mb-3 mt-4">3. Phương thức thanh toán</h2>
+                    <h2 class="h5 fw-bold mb-3">3. Phương thức thanh toán</h2>
                     <div class="d-grid gap-2 mb-3">
                         @foreach (var pm in Model.PaymentMethods)
                         {
-                            <label class="border rounded-3 p-3 d-flex align-items-center gap-3" style="cursor: pointer;">
-                                <input type="radio" asp-for="Form.PaymentMethod" value="@pm.Code" class="form-check-input m-0" />
-                                <div>
-                                    <strong class="d-block">@pm.Name</strong>
+                            <label class="border rounded-3 p-3 d-flex align-items-center gap-3 bg-light bg-opacity-50" style="cursor: pointer;">
+                                <input type="radio" asp-for="Form.PaymentMethod" value="@pm.Code" class="form-check-input m-0 chk-pay-method" />
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong class="d-block">@pm.Name</strong>
+                                        @if (pm.Code == "QR")
+                                        {
+                                            <span class="badge bg-primary">VietQR Napas 247</span>
+                                        }
+                                    </div>
                                     @if (pm.Code == "QR")
                                     {
-                                        <small class="text-muted">Mã QR và nội dung chuyển khoản sẽ hiển thị ngay sau khi tạo đơn.</small>
+                                        <small class="text-muted">Sinh mã VietQR tự động điền đúng số tiền &amp; mã đơn hàng.</small>
+                                    }
+                                    else
+                                    {
+                                        <small class="text-muted">Thanh toán trực tiếp cho nhân viên tại bàn hoặc quầy thu ngân.</small>
                                     }
                                 </div>
                             </label>
                         }
                     </div>
 
+                    <!-- Preview VietQR động ngay khi chọn thanh toán QR -->
+                    <div id="checkoutQrPreviewBox" class="border border-primary rounded-4 p-3 mb-3 bg-primary bg-opacity-10 text-center" style="display: none;">
+                        <div class="fw-bold text-primary mb-1">
+                            <i class="bi bi-qr-code-scan me-1"></i>Thanh toán Chuyển khoản VietQR Tự Động
+                        </div>
+                        <p class="small text-muted mb-2">
+                            Ngay sau khi bấm <strong>Xác nhận Đặt hàng</strong>, hệ thống sẽ tạo mã VietQR chính xác số tiền <strong class="text-coffee">@FormatHelper.Vnd(Model.Cart.Total)</strong> kèm mã đơn riêng của bạn.
+                        </p>
+                        <div class="small bg-white rounded-3 p-2 d-inline-block border">
+                            <div>Ngân hàng: <strong>@previewQr.BankName</strong></div>
+                            <div>Số tài khoản: <strong class="text-coffee">@previewQr.AccountNumber</strong> (@previewQr.AccountHolder)</div>
+                        </div>
+                    </div>
+
                     <div>
-                        <label asp-for="Form.Note" class="form-label small fw-semibold">Ghi chú đơn hàng</label>
-                        <textarea asp-for="Form.Note" rows="2" maxlength="200" class="form-control" placeholder="Ghi chú thêm cho quán..."></textarea>
+                        <label asp-for="Form.Note" class="form-label small fw-semibold">Ghi chú cho Barista (Tùy chọn)</label>
+                        <textarea asp-for="Form.Note" rows="2" maxlength="200" class="form-control" placeholder="VD: Ít đá, để riêng kem macchiato, mang ra cùng lúc..."></textarea>
                     </div>
                 </div>
             </div>
 
             <div class="col-lg-5">
                 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white sticky-top" style="top: 84px;">
-                    <h2 class="h5 fw-bold mb-3">Đơn hàng của bạn (@Model.Cart.TotalQuantity món)</h2>
-                    <div class="mb-3" style="max-height: 280px; overflow-y: auto;">
+                    <h2 class="h5 fw-bold mb-3">Tóm tắt đơn gọi món (@Model.Cart.TotalQuantity món)</h2>
+                    <div class="mb-3" style="max-height: 290px; overflow-y: auto;">
                         @foreach (var item in Model.Cart.Items)
                         {
                             <div class="d-flex justify-content-between py-2 border-bottom small">
@@ -114,7 +142,7 @@
                                     <strong>@item.Quantity x @item.ProductName</strong>
                                     @if (!string.IsNullOrWhiteSpace(item.SizeName))
                                     {
-                                        <span class="text-muted">(@item.SizeName)</span>
+                                        <span class="text-muted">(Size @item.SizeName)</span>
                                     }
                                     @if (item.Toppings.Count > 0)
                                     {
@@ -131,21 +159,17 @@
                         <strong>@FormatHelper.Vnd(Model.Cart.Subtotal)</strong>
                     </div>
                     <div class="d-flex justify-content-between small mb-2">
-                        <span class="text-secondary">Giảm giá @(Model.Cart.PromoValid ? $"({Model.Cart.PromoCode})" : "")</span>
+                        <span class="text-secondary">Khuyến mãi @(Model.Cart.PromoValid ? $"({Model.Cart.PromoCode})" : "")</span>
                         <strong class="text-success">@(Model.Cart.DiscountAmount > 0 ? $"-{FormatHelper.Vnd(Model.Cart.DiscountAmount)}" : "0 ₫")</strong>
-                    </div>
-                    <div class="d-flex justify-content-between small mb-2">
-                        <span class="text-secondary">Phí giao hàng</span>
-                        <strong id="chkShippingText">@FormatHelper.Vnd(Model.Cart.ShippingFee)</strong>
                     </div>
                     <hr />
                     <div class="d-flex justify-content-between align-items-center mb-4">
-                        <span class="fw-bold">Tổng thanh toán</span>
-                        <strong class="fs-4 text-coffee" id="chkTotalText">@FormatHelper.Vnd(Model.Cart.Total)</strong>
+                        <span class="fw-bold">TỔNG THANH TOÁN</span>
+                        <strong class="fs-4 text-coffee" id="chkTotalText">@FormatHelper.Vnd(Model.Cart.Subtotal - Model.Cart.DiscountAmount)</strong>
                     </div>
 
-                    <button type="submit" id="btnPlaceOrder" class="btn btn-coffee btn-lg w-100">
-                        <i class="bi bi-check2-circle me-2"></i> Xác nhận Đặt hàng
+                    <button type="submit" id="btnPlaceOrder" class="btn btn-coffee btn-lg w-100 fw-bold">
+                        <i class="bi bi-check2-circle me-2"></i> XÁC NHẬN GỌI MÓN NGAY
                     </button>
                     <a href="/cart" class="btn btn-link text-coffee w-100 mt-2 text-decoration-none small">Quay lại chỉnh sửa giỏ hàng</a>
                 </div>
@@ -158,22 +182,15 @@
     <script type="module">
         import { initFloorPlan3D } from '/js/three-floorplan.js';
 
-        const subtotalAfterDiscount = @(Model.Cart.Subtotal - Model.Cart.DiscountAmount);
-        const stdShipFee = @Model.Store.ShippingFee;
-        const freeShipThreshold = @Model.Store.FreeShippingThreshold;
-        const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + ' ₫';
-
         const dineInSec = document.getElementById('dineIn3DSection');
-        const delivSec = document.getElementById('deliveryAddressSection');
-        const shipEl = document.getElementById('chkShippingText');
-        const totalEl = document.getElementById('chkTotalText');
         const tableSelect = document.getElementById('checkoutTableSelect');
+        const qrPreviewBox = document.getElementById('checkoutQrPreviewBox');
+        const initialTableId = @(Model.Form.TableId.HasValue ? Model.Form.TableId.Value.ToString() : "null");
         let floor3D = null;
 
         function syncOrderTypeUI() {
             const val = document.querySelector('.chk-order-type:checked')?.value;
             dineInSec.style.display = val === 'DineIn' ? 'block' : 'none';
-            delivSec.style.display = val === 'Delivery' ? 'block' : 'none';
 
             if (val === 'DineIn' && !floor3D) {
                 setTimeout(() => {
@@ -183,19 +200,25 @@
                         tables: @Html.Raw(tablesJson),
                         editable: false,
                         onlySelectAvailable: true,
+                        initialSelectedId: initialTableId,
                         onSelectTable: (tbl) => {
                             if (tableSelect) tableSelect.value = String(tbl.id);
                         }
                     });
                 }, 60);
             }
+        }
 
-            const ship = (val === 'Delivery' && subtotalAfterDiscount < freeShipThreshold) ? stdShipFee : 0;
-            shipEl.textContent = fmtVnd(ship);
-            totalEl.textContent = fmtVnd(Math.max(0, subtotalAfterDiscount + ship));
+        function syncPaymentMethodUI() {
+            const payVal = document.querySelector('.chk-pay-method:checked')?.value;
+            if (qrPreviewBox) {
+                qrPreviewBox.style.display = payVal === 'QR' ? 'block' : 'none';
+            }
         }
 
         document.querySelectorAll('.chk-order-type').forEach(r => r.addEventListener('change', syncOrderTypeUI));
+        document.querySelectorAll('.chk-pay-method').forEach(r => r.addEventListener('change', syncPaymentMethodUI));
+
         tableSelect?.addEventListener('change', () => {
             const id = parseInt(tableSelect.value, 10);
             if (id && floor3D) floor3D.selectTable(id);
@@ -205,11 +228,11 @@
             const btn = document.getElementById('btnPlaceOrder');
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang tạo đơn...';
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang gửi đơn xuống quầy...';
             }
         });
 
         syncOrderTypeUI();
+        syncPaymentMethodUI();
     </script>
 }
-

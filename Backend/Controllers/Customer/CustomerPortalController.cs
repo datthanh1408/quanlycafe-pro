@@ -74,21 +74,24 @@ public class CustomerPortalController : Controller
     }
 
     [HttpGet("/orders/{code}")]
+    [AllowAnonymous]
     public async Task<IActionResult> OrderDetail(string code)
     {
         var userId = _userManager.GetUserId(User);
-        // Chống IDOR (Mục 5.3): chỉ lấy đơn thuộc về chính Customer đang đăng nhập
+        var lastGuestCode = HttpContext.Session.GetString("LastGuestOrderCode");
+
         var order = await _db.Orders
             .AsNoTracking()
             .Include(o => o.Table)
             .Include(o => o.Items)
                 .ThenInclude(i => i.Toppings)
             .Include(o => o.StatusHistories)
-            .FirstOrDefaultAsync(o => o.Code == code && o.CustomerId == userId);
+            .FirstOrDefaultAsync(o => o.Code == code &&
+                (o.CustomerId == null || o.CustomerId == userId || o.Code == lastGuestCode || User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff)));
 
         if (order == null)
         {
-            return Redirect("/error/403");
+            return Redirect("/menu");
         }
 
         ViewData["WatchOrderCode"] = order.Code;

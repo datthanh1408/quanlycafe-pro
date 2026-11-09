@@ -56,15 +56,15 @@ public static class DbInitializer
                 ["PrimaryColor"] = "#6F4E37",
                 ["SecondaryColor"] = "#F6EFE7",
                 ["AccentColor"] = "#C8782A",
-                ["BankName"] = "",
-                ["BankAccountNumber"] = "",
-                ["BankAccountHolder"] = "",
+                ["BankName"] = "MB - MBBank (Ngân hàng Quân Đội)",
+                ["BankAccountNumber"] = "0988776655",
+                ["BankAccountHolder"] = "DAT MOC COFFEE",
                 ["QrImageUrl"] = "",
-                ["ShippingFee"] = "15000",
-                ["FreeShippingThreshold"] = "150000",
+                ["ShippingFee"] = "0",
+                ["FreeShippingThreshold"] = "0",
                 ["LoyaltyEarnPerVnd"] = "10000",
                 ["LoyaltyRedeemValueVnd"] = "100",
-                ["ReservationHoldMinutes"] = "30"
+                ["ReservationHoldMinutes"] = "90"
             };
 
             foreach (var kv in defaultSettings)

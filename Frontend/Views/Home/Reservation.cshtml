@@ -1,48 +1,200 @@
 @model ReservationCreateVm
 @using System.Text.Json
 @{
-    ViewData["Title"] = "Đặt bàn trước trên Sơ đồ 3D";
+    ViewData["Title"] = "Đặt bàn trực tuyến & Sơ đồ 3D thực tế";
     var tablesList = ViewBag.Tables3D as List<Table3DDto> ?? new List<Table3DDto>();
     var tablesJson = JsonSerializer.Serialize(tablesList, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+    var myReservations = ViewBag.MyReservations as List<TableReservation> ?? new List<TableReservation>();
+    var highlightResId = ViewBag.HighlightResId as int?;
+    var lookupPhone = ViewBag.LookupPhone as string ?? "";
+    var availCount = tablesList.Count(t => t.Status == TableStatus.Available);
+    var reservedCount = tablesList.Count(t => t.Status == TableStatus.Reserved);
+    var occupiedCount = tablesList.Count(t => t.Status == TableStatus.Occupied);
 }
 
 <div class="container py-4 py-lg-5">
-    <div class="mb-4">
-        <span class="text-accent fw-bold small text-uppercase"><i class="bi bi-badge-3d-fill me-1"></i>Đặt chỗ trực quan</span>
-        <h1 class="h3 fw-bold font-display mb-1">Chọn bàn yêu thích trên Không gian 3D</h1>
-        <p class="text-muted small mb-0">Bấm trực tiếp vào bàn trên mô hình 3D (Tầng 1, Tầng 2 hoặc Sân vườn) để điền thông tin giữ chỗ.</p>
+    <!-- Header & Bộ đếm trạng thái thực tế theo khung giờ -->
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <span class="text-accent fw-bold small text-uppercase">
+                <i class="bi bi-badge-3d-fill me-1"></i>Đặt chỗ thời gian thực theo khung giờ
+            </span>
+            <h1 class="h3 fw-bold font-display mb-1">Sơ đồ Bàn 3D Thực Tế – Đạt Mộc Coffee</h1>
+            <p class="text-muted small mb-0">
+                Chọn <strong>Ngày &amp; Giờ đến</strong> để xem chính xác bàn nào còn trống tại thời điểm đó. Chạm trực tiếp vào bàn màu xanh lá để giữ chỗ ngay!
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge rounded-pill px-3 py-2" style="background:#10B981;">
+                <i class="bi bi-check-circle-fill me-1"></i>Bàn trống: <strong id="resCountAvailable">@availCount</strong>
+            </span>
+            <span class="badge rounded-pill px-3 py-2" style="background:#3B82F6;">
+                <i class="bi bi-calendar2-check-fill me-1"></i>Đã đặt khung giờ này: <strong id="resCountReserved">@reservedCount</strong>
+            </span>
+            <span class="badge rounded-pill px-3 py-2 text-dark" style="background:#F59E0B;">
+                <i class="bi bi-cup-hot-fill me-1"></i>Đang có khách: <strong id="resCountOccupied">@occupiedCount</strong>
+            </span>
+        </div>
     </div>
 
+    @if (myReservations.Count > 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4 bg-cream border-start border-4 border-success">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 class="h5 fw-bold text-coffee mb-0">
+                    <i class="bi bi-ticket-detailed-fill me-2"></i>Phiếu Đặt Bàn Điện Tử Của Bạn
+                </h2>
+                <span class="small text-muted">Đưa mã vé này cho nhân viên lễ tân khi đến quán</span>
+            </div>
+            <div class="row g-3">
+                @foreach (var r in myReservations)
+                {
+                    var isHighlighted = highlightResId == r.Id;
+                    var statusBadgeClass = r.Status == ReservationStatus.Confirmed ? "bg-success"
+                        : (r.Status == ReservationStatus.Pending ? "bg-warning text-dark"
+                        : (r.Status == ReservationStatus.Completed ? "bg-primary" : "bg-secondary"));
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-4 bg-white border @(isHighlighted ? "border-2 border-success shadow-sm" : "") h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-dark fs-6 font-monospace">RES-@r.Id.ToString("D4")</span>
+                                    <span class="badge @statusBadgeClass">@r.Status.GetDisplayName()</span>
+                                </div>
+                                <div class="fw-bold fs-5 text-coffee mb-1">
+                                    Bàn @(r.Table?.Code ?? $"#{r.TableId}") – @(r.Table?.Zone ?? "Khu vực chính")
+                                </div>
+                                <div class="small text-secondary mb-1">
+                                    <i class="bi bi-clock-fill text-accent me-1"></i>
+                                    Giờ hẹn: <strong>@FormatHelper.DateTimeVn(r.ReservedAt, "HH:mm - dd/MM/yyyy")</strong>
+                                    • <strong>@r.PartySize khách</strong>
+                                </div>
+                                <div class="small text-muted">
+                                    Người đặt: <strong>@r.CustomerName</strong> (@r.Phone)
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(r.Note))
+                                {
+                                    <div class="small fst-italic text-muted mt-1">Ghi chú: @r.Note</div>
+                                }
+                            </div>
+                            @if (r.Table != null && r.Status is ReservationStatus.Confirmed or ReservationStatus.Pending)
+                            {
+                                <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                                    <span class="small text-success fw-semibold">
+                                        <i class="bi bi-shield-check me-1"></i>Đã giữ chỗ trên sơ đồ 3D
+                                    </span>
+                                    <a href="/qr/@r.Table.Code" class="btn btn-sm btn-outline-coffee">
+                                        <i class="bi bi-cup-straw me-1"></i>Chọn món trước cho bàn @r.Table.Code
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
     <div class="row g-4">
+        <!-- Cột trái: Không gian 3D & Lưới 2D trực quan -->
         <div class="col-lg-7">
-            <div class="three-floorplan-stage" id="resFloor3D">
-                <div id="resFloorTooltip" class="three-tooltip"></div>
-                <div class="three-canvas-overlay top-0 start-0 p-2 d-flex flex-wrap gap-1">
-                    <button type="button" class="btn btn-sm btn-dark bg-opacity-75 interactive-pill" data-res-zone="ALL">Toàn quán</button>
-                    <button type="button" class="btn btn-sm btn-dark bg-opacity-75 interactive-pill" data-res-zone="Tầng 1">Tầng 1</button>
-                    <button type="button" class="btn btn-sm btn-dark bg-opacity-75 interactive-pill" data-res-zone="Tầng 2">Tầng 2</button>
-                    <button type="button" class="btn btn-sm btn-dark bg-opacity-75 interactive-pill" data-res-zone="Sân vườn">Sân vườn</button>
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+                <div class="card-header bg-white border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-coffee" data-res-zone="ALL">Toàn quán</button>
+                        <button type="button" class="btn btn-sm btn-outline-coffee" data-res-zone="Tầng 1">Tầng 1 (Quầy Bar)</button>
+                        <button type="button" class="btn btn-sm btn-outline-coffee" data-res-zone="Tầng 2">Tầng 2 (Yên tĩnh)</button>
+                        <button type="button" class="btn btn-sm btn-outline-coffee" data-res-zone="Sân vườn">Sân vườn (Thoáng mát)</button>
+                    </div>
+
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-dark active" id="btnResMode3D">
+                            <i class="bi bi-badge-3d me-1"></i>Không gian 3D
+                        </button>
+                        <button type="button" class="btn btn-outline-dark" id="btnResMode2D">
+                            <i class="bi bi-grid-3x3-gap me-1"></i>Sơ đồ 2D
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thanh trạng thái khung giờ đang xem trên sơ đồ -->
+                <div class="bg-cream px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                    <div>
+                        <i class="bi bi-clock-history text-coffee me-1"></i>
+                        Đang hiển thị trạng thái bàn lúc: <strong id="liveSlotLabel" class="text-coffee">@Model.ReservedAtLocal.ToString("HH:mm - dd/MM/yyyy")</strong>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small res-quick-slot" data-add-hours="1">+1 giờ tới</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small res-quick-slot" data-fixed-hour="19">Tối nay 19:00</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small res-quick-slot" data-tomorrow-hour="9">Sáng mai 09:00</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small res-quick-slot" data-tomorrow-hour="19">Tối mai 19:00</button>
+                    </div>
+                </div>
+
+                <div class="card-body p-2">
+                    <!-- Khung 3D -->
+                    <div id="resWrap3D" class="position-relative">
+                        <div class="three-floorplan-stage rounded-3 overflow-hidden" id="resFloor3D" style="height: 460px;">
+                            <div id="resFloorTooltip" class="three-tooltip"></div>
+                        </div>
+                        <div class="position-absolute bottom-0 start-0 m-2 px-3 py-1 rounded-pill bg-dark bg-opacity-75 text-white small">
+                            <i class="bi bi-hand-index-thumb me-1"></i>Click bàn <strong>Xanh lá</strong> để chọn • Giữ chuột kéo để xoay 360° • Cuộn để phóng to
+                        </div>
+                    </div>
+
+                    <!-- Khung 2D trực quan -->
+                    <div id="resWrap2D" style="display: none;" class="p-2">
+                        <div id="resGrid2DContainer" class="row g-2"></div>
+                    </div>
                 </div>
             </div>
         </div>
 
+        <!-- Cột phải: Form Đặt Bàn & Tra cứu nhanh -->
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                <h2 class="h5 fw-bold mb-3">Thông tin đặt bàn</h2>
-                <form method="post" action="/reservation">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-3">
+                <h2 class="h5 fw-bold mb-3">
+                    <i class="bi bi-calendar2-plus text-coffee me-2"></i>Thông tin giữ chỗ
+                </h2>
+                <form method="post" action="/reservation" id="reservationForm">
                     @Html.AntiForgeryToken()
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
 
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-7">
+                            <label asp-for="ReservedAtLocal" class="form-label fw-semibold small">
+                                1. Ngày &amp; Giờ đến quán *
+                            </label>
+                            <input asp-for="ReservedAtLocal" id="resTimeInput" type="datetime-local" class="form-control"
+                                   value="@Model.ReservedAtLocal.ToString("yyyy-MM-ddTHH:mm")" />
+                            <span asp-validation-for="ReservedAtLocal" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-5">
+                            <label asp-for="PartySize" class="form-label fw-semibold small">
+                                2. Số lượng khách *
+                            </label>
+                            <input asp-for="PartySize" id="resPartySizeInput" type="number" min="1" max="20" class="form-control" />
+                            <span asp-validation-for="PartySize" class="text-danger small"></span>
+                        </div>
+                    </div>
+
                     <div class="mb-3">
-                        <label asp-for="TableId" class="form-label fw-semibold small">Bàn đã chọn *</label>
+                        <label asp-for="TableId" class="form-label fw-semibold small">
+                            3. Bàn đã chọn trên sơ đồ *
+                        </label>
                         <select asp-for="TableId" class="form-select" id="resTableSelect">
-                            <option value="">-- Click chọn trên sơ đồ 3D hoặc chọn tại đây --</option>
+                            <option value="">-- Click bàn màu xanh trên sơ đồ 3D hoặc chọn tại đây --</option>
                             @foreach (var t in tablesList)
                             {
-                                <option value="@t.Id">@t.Code – @t.Zone (@t.Capacity khách) [@t.StatusText]</option>
+                                var isAvail = t.Status == TableStatus.Available;
+                                var extraInfo = !string.IsNullOrWhiteSpace(t.UpcomingReservationInfo) ? $" - {t.UpcomingReservationInfo}" : "";
+                                <option value="@t.Id" disabled="@(!isAvail)">
+                                    @t.Code – @t.Zone (@t.Capacity ghế) [@t.StatusText@extraInfo]
+                                </option>
                             }
                         </select>
                         <span asp-validation-for="TableId" class="text-danger small"></span>
+                        <div id="selectedTablePreview" class="mt-2 p-2 rounded-3 bg-cream small" style="display: none;"></div>
                     </div>
 
                     <div class="row g-3">
@@ -56,25 +208,27 @@
                             <input asp-for="Phone" class="form-control" placeholder="0912345678" />
                             <span asp-validation-for="Phone" class="text-danger small"></span>
                         </div>
-                        <div class="col-sm-7">
-                            <label asp-for="ReservedAtLocal" class="form-label fw-semibold small">Ngày &amp; Giờ đến *</label>
-                            <input asp-for="ReservedAtLocal" type="datetime-local" class="form-control" value="@Model.ReservedAtLocal.ToString("yyyy-MM-ddTHH:mm")" />
-                            <span asp-validation-for="ReservedAtLocal" class="text-danger small"></span>
-                        </div>
-                        <div class="col-sm-5">
-                            <label asp-for="PartySize" class="form-label fw-semibold small">Số khách *</label>
-                            <input asp-for="PartySize" type="number" min="1" max="20" class="form-control" />
-                            <span asp-validation-for="PartySize" class="text-danger small"></span>
-                        </div>
                         <div class="col-12">
-                            <label asp-for="Note" class="form-label fw-semibold small">Ghi chú (Tùy chọn)</label>
-                            <textarea asp-for="Note" rows="2" class="form-control" maxlength="200" placeholder="Ví dụ: Cần bàn gần ổ điện, sinh nhật..."></textarea>
+                            <label asp-for="Note" class="form-label fw-semibold small">Yêu cầu đặc biệt (Tùy chọn)</label>
+                            <textarea asp-for="Note" rows="2" class="form-control" maxlength="200" placeholder="VD: Bàn gần ổ cắm điện làm việc, trang trí sinh nhật..."></textarea>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-coffee w-100 mt-4">
-                        <i class="bi bi-calendar2-check-fill me-2"></i> Gửi yêu cầu đặt bàn
+                    <button type="submit" class="btn btn-coffee w-100 mt-4 py-2 fw-bold">
+                        <i class="bi bi-calendar2-check-fill me-2"></i>XÁC NHẬN GIỮ BÀN NGAY
                     </button>
+                </form>
+            </div>
+
+            <!-- Khối tra cứu vé đặt bàn theo SĐT (không cần đăng nhập) -->
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <form method="get" action="/reservation" class="d-flex gap-2 align-items-center">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-cream"><i class="bi bi-search text-coffee"></i></span>
+                        <input type="tel" name="lookupPhone" value="@lookupPhone" class="form-control"
+                               placeholder="Nhập SĐT để tra cứu lịch đặt bàn của bạn..." />
+                        <button type="submit" class="btn btn-outline-coffee fw-semibold">Tra cứu</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -85,26 +239,193 @@
     <script type="module">
         import { initFloorPlan3D } from '/js/three-floorplan.js';
 
+        let currentTables = @Html.Raw(tablesJson);
         const selectEl = document.getElementById('resTableSelect');
+        const timeInput = document.getElementById('resTimeInput');
+        const partyInput = document.getElementById('resPartySizeInput');
+        const slotLabel = document.getElementById('liveSlotLabel');
+        const previewEl = document.getElementById('selectedTablePreview');
+        const grid2DContainer = document.getElementById('resGrid2DContainer');
+
+        function updateSelectedBanner(tbl) {
+            if (!previewEl) return;
+            if (!tbl) {
+                previewEl.style.display = 'none';
+                return;
+            }
+            previewEl.style.display = 'block';
+            previewEl.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong class="text-coffee"><i class="bi bi-pin-map-fill me-1"></i>Đã chọn Bàn ${tbl.code}</strong>
+                        <span class="text-muted">(${tbl.zone} • Chuẩn ${tbl.capacity} ghế)</span>
+                    </div>
+                    <span class="badge bg-success">Sẵn sàng giữ chỗ</span>
+                </div>`;
+        }
+
         const floor = initFloorPlan3D({
             containerId: 'resFloor3D',
             tooltipId: 'resFloorTooltip',
-            tables: @Html.Raw(tablesJson),
+            tables: currentTables,
             editable: false,
-            onlySelectAvailable: false,
+            onlySelectAvailable: true,
             onSelectTable: (tbl) => {
                 if (selectEl) selectEl.value = String(tbl.id);
+                updateSelectedBanner(tbl);
+                render2DGrid();
             }
+        });
+
+        function render2DGrid() {
+            if (!grid2DContainer) return;
+            const selectedId = parseInt(selectEl?.value || '0', 10);
+            grid2DContainer.innerHTML = currentTables.map(t => {
+                const isAvail = t.status === 0;
+                const isSelected = t.id === selectedId;
+                const borderCol = isSelected ? '#FBBF24' : (t.status === 0 ? '#10B981' : (t.status === 1 ? '#F59E0B' : '#3B82F6'));
+                const bgClass = isSelected ? 'bg-warning bg-opacity-10' : 'bg-white';
+                const extra = t.upcomingReservationInfo ? `<div class="small text-primary mt-1"><i class="bi bi-clock me-1"></i>${t.upcomingReservationInfo}</div>` : '';
+                return `
+                    <div class="col-6 col-sm-4">
+                        <button type="button" class="btn w-100 text-start p-2 rounded-3 ${bgClass} shadow-sm res-card-2d"
+                                data-id="${t.id}" style="border: 2px solid ${borderCol};" ${!isAvail ? 'disabled' : ''}>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong class="text-dark">${t.code}</strong>
+                                <span class="badge" style="background:${borderCol};">${t.statusText}</span>
+                            </div>
+                            <div class="small text-muted">${t.zone} • ${t.capacity} ghế</div>
+                            ${extra}
+                        </button>
+                    </div>`;
+            }).join('');
+
+            grid2DContainer.querySelectorAll('.res-card-2d').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.dataset.id, 10);
+                    const tbl = currentTables.find(x => x.id === id);
+                    if (tbl && tbl.status === 0) {
+                        selectEl.value = String(tbl.id);
+                        floor?.selectTable(tbl.id);
+                        updateSelectedBanner(tbl);
+                        render2DGrid();
+                    }
+                });
+            });
+        }
+
+        function refreshDropdownAndCounters() {
+            const avail = currentTables.filter(t => t.status === 0).length;
+            const reserved = currentTables.filter(t => t.status === 2).length;
+            const occupied = currentTables.filter(t => t.status === 1).length;
+
+            document.getElementById('resCountAvailable').textContent = avail;
+            document.getElementById('resCountReserved').textContent = reserved;
+            document.getElementById('resCountOccupied').textContent = occupied;
+
+            if (selectEl) {
+                const currentVal = selectEl.value;
+                selectEl.innerHTML = '<option value="">-- Click bàn màu xanh trên sơ đồ 3D hoặc chọn tại đây --</option>';
+                currentTables.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = String(t.id);
+                    opt.disabled = t.status !== 0;
+                    const extra = t.upcomingReservationInfo ? ` - ${t.upcomingReservationInfo}` : '';
+                    opt.textContent = `${t.code} – ${t.zone} (${t.capacity} ghế) [${t.statusText}${extra}]`;
+                    selectEl.appendChild(opt);
+                });
+
+                const stillAvail = currentTables.find(x => String(x.id) === currentVal && x.status === 0);
+                if (stillAvail) {
+                    selectEl.value = currentVal;
+                    updateSelectedBanner(stillAvail);
+                } else {
+                    selectEl.value = '';
+                    updateSelectedBanner(null);
+                }
+            }
+            render2DGrid();
+        }
+
+        async function fetchTablesBySelectedTime() {
+            const atLocal = timeInput?.value || '';
+            if (slotLabel && atLocal) {
+                const d = new Date(atLocal);
+                if (!isNaN(d.getTime())) {
+                    slotLabel.textContent = d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+                }
+            }
+            try {
+                const res = await fetch(`/api/tables/3d?atLocal=${encodeURIComponent(atLocal)}`);
+                if (res.ok) {
+                    currentTables = await res.json();
+                    floor?.setTables(currentTables);
+                    refreshDropdownAndCounters();
+                }
+            } catch (e) {
+                console.warn('Không thể tải trạng thái bàn theo giờ:', e);
+            }
+        }
+
+        timeInput?.addEventListener('change', fetchTablesBySelectedTime);
+
+        document.querySelectorAll('.res-quick-slot').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const now = new Date();
+                if (btn.dataset.addHours) {
+                    now.setHours(now.getHours() + parseInt(btn.dataset.addHours, 10), 0, 0, 0);
+                } else if (btn.dataset.fixedHour) {
+                    now.setHours(parseInt(btn.dataset.fixedHour, 10), 0, 0, 0);
+                    if (now < new Date()) now.setDate(now.getDate() + 1);
+                } else if (btn.dataset.tomorrowHour) {
+                    now.setDate(now.getDate() + 1);
+                    now.setHours(parseInt(btn.dataset.tomorrowHour, 10), 0, 0, 0);
+                }
+                const pad = n => String(n).padStart(2, '0');
+                const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+                if (timeInput) {
+                    timeInput.value = formatted;
+                    fetchTablesBySelectedTime();
+                }
+            });
         });
 
         selectEl?.addEventListener('change', () => {
             const id = parseInt(selectEl.value, 10);
-            if (id) floor?.selectTable(id);
+            const tbl = currentTables.find(x => x.id === id);
+            floor?.selectTable(id || null);
+            updateSelectedBanner(tbl || null);
+            render2DGrid();
         });
 
         document.querySelectorAll('[data-res-zone]').forEach(btn => {
             btn.addEventListener('click', () => floor?.focusZone(btn.dataset.resZone));
         });
+
+        const btn3D = document.getElementById('btnResMode3D');
+        const btn2D = document.getElementById('btnResMode2D');
+        const wrap3D = document.getElementById('resWrap3D');
+        const wrap2D = document.getElementById('resWrap2D');
+
+        btn3D?.addEventListener('click', () => {
+            btn3D.classList.add('active', 'btn-dark');
+            btn3D.classList.remove('btn-outline-dark');
+            btn2D.classList.remove('active', 'btn-dark');
+            btn2D.classList.add('btn-outline-dark');
+            wrap3D.style.display = 'block';
+            wrap2D.style.display = 'none';
+        });
+
+        btn2D?.addEventListener('click', () => {
+            btn2D.classList.add('active', 'btn-dark');
+            btn2D.classList.remove('btn-outline-dark');
+            btn3D.classList.remove('active', 'btn-dark');
+            btn3D.classList.add('btn-outline-dark');
+            wrap2D.style.display = 'block';
+            wrap3D.style.display = 'none';
+            render2DGrid();
+        });
+
+        render2DGrid();
     </script>
 }
-

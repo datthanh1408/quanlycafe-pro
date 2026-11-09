@@ -1,7 +1,9 @@
 @model Order
+@inject CoffeeShop.Services.IVietQrService VietQrService
 @{
     ViewData["Title"] = $"Đơn hàng {Model.Code}";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
+    var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
     var steps = Model.OrderType == OrderType.Delivery
         ? new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Delivering, OrderStatus.Completed }
         : new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Completed };
@@ -116,12 +118,24 @@
                     <div><span class="text-muted">Thanh toán:</span> <strong>@Model.PaymentMethod – @Model.PaymentStatus.GetDisplayName()</strong></div>
                 </div>
 
-                @if (Model.PaymentMethod == "QR" && Model.PaymentStatus == PaymentStatus.Unpaid && store.IsQrConfigured)
+                @if (Model.PaymentStatus == PaymentStatus.Unpaid && Model.Status != OrderStatus.Cancelled)
                 {
                     <hr />
-                    <div class="text-center">
-                        <img src="@store.QrImageUrl" alt="QR" class="img-fluid rounded mb-2" style="max-height: 180px;" />
-                        <div class="small">Nội dung CK: <strong class="badge bg-dark">@Model.Code</strong></div>
+                    <div class="text-center p-2 rounded-3 bg-light border">
+                        <div class="small fw-bold text-primary mb-1">
+                            <i class="bi bi-qr-code-scan me-1"></i>Quét VietQR Thanh Toán Tự Động
+                        </div>
+                        <img src="@qrPayload.QrImageUrl"
+                             onerror="this.onerror=null; this.src='@qrPayload.FallbackSvgDataUri';"
+                             alt="VietQR @Model.Code"
+                             class="img-fluid rounded border bg-white p-1 mb-2"
+                             style="max-height: 200px;" />
+                        <div class="small text-muted">@qrPayload.BankName • <strong>@qrPayload.AccountNumber</strong></div>
+                        <div class="small mb-2">Nội dung CK: <strong class="badge bg-dark font-monospace">@qrPayload.TransferContent</strong></div>
+                        <button type="button" id="btnTrackQrPaid" class="btn btn-sm btn-success fw-semibold w-100"
+                                onclick="fetch('/api/payment/simulate-qr-paid', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({orderCode:'@Model.Code'})}).then(()=>location.reload())">
+                            <i class="bi bi-check2-circle me-1"></i>Xác nhận đã chuyển khoản QR
+                        </button>
                     </div>
                 }
 

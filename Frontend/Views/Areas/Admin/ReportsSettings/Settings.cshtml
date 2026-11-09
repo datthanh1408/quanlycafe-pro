@@ -228,38 +228,39 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: THÔNG TIN CHUYỂN KHOẢN NGÂN HÀNG & ẢNH QR -->
+                <!-- TAB 4: CẤU HÌNH THANH TOÁN DYNAMIC VIETQR (NAPAS 247) -->
                 <div class="tab-pane fade @(activeTab == "tab-payment" ? "show active" : "")" id="pane-payment" role="tabpanel">
-                    <h6 class="fw-bold mb-3"><i class="bi bi-bank2 text-coffee me-2"></i>Thông tin Tài khoản Nhận Chuyển khoản &amp; Ảnh Mã QR</h6>
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
-                            <label class="form-label fw-semibold">Tên Ngân hàng</label>
-                            <input type="text" name="BankName" class="form-control" value="@f.BankName" maxlength="120" placeholder="VD: Vietcombank" />
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label fw-semibold">Số Tài khoản</label>
-                            <input type="text" name="BankAccountNumber" class="form-control font-monospace fw-bold" value="@f.BankAccountNumber" maxlength="50" placeholder="0123456789" />
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label fw-semibold">Tên Chủ Tài khoản (In hoa)</label>
-                            <input type="text" name="BankAccountHolder" class="form-control text-uppercase fw-bold" value="@f.BankAccountHolder" maxlength="120" placeholder="DAT MOC COFFEE" />
-                        </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-qr-code-scan text-coffee me-2"></i>Cấu hình Ngân hàng Sinh Mã Dynamic VietQR Tự Động</h6>
+                        <span class="badge bg-primary">Chuẩn Napas 247 • Tự động gắn Số tiền &amp; Mã đơn</span>
+                    </div>
+                    <div class="row g-3 align-items-center">
                         <div class="col-12 col-md-7">
-                            <label class="form-label fw-semibold">Tải lên Ảnh Mã QR Thanh toán <small class="text-muted fw-normal">(JPG, PNG, WEBP &le; 2MB)</small></label>
-                            <input type="file" name="QrImageFile" id="qrFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-                            <div class="form-text">Phương thức thanh toán QR chỉ hiển thị ở trang Đặt hàng khi đã có đủ Tên ngân hàng, Chủ tài khoản và Ảnh mã QR.</div>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Ngân hàng thụ hưởng (VietQR)</label>
+                                    <input type="text" name="BankName" class="form-control" value="@f.BankName" maxlength="120"
+                                           placeholder="VD: MB - MBBank, VCB - Vietcombank, TCB - Techcombank, ACB..." />
+                                    <div class="form-text">Hỗ trợ mã ngắn chuẩn Napas: <code>MB</code>, <code>VCB</code>, <code>TCB</code>, <code>ICB</code>, <code>BIDV</code>, <code>ACB</code>, <code>VPB</code>, <code>TPB</code>, <code>STB</code>.</div>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label fw-semibold">Số Tài khoản nhận tiền</label>
+                                    <input type="text" name="BankAccountNumber" class="form-control font-monospace fw-bold" value="@f.BankAccountNumber" maxlength="50" placeholder="0988776655" />
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label fw-semibold">Tên Chủ Tài khoản (Không dấu, In hoa)</label>
+                                    <input type="text" name="BankAccountHolder" class="form-control text-uppercase fw-bold" value="@f.BankAccountHolder" maxlength="120" placeholder="DAT MOC COFFEE" />
+                                </div>
+                            </div>
                         </div>
                         <div class="col-12 col-md-5 text-center">
-                            <div class="border rounded-3 p-3 bg-light">
-                                @if (!string.IsNullOrWhiteSpace(f.ExistingQrImageUrl))
-                                {
-                                    <img src="@f.ExistingQrImageUrl" id="qrPreviewImg" alt="QR Code" class="rounded border bg-white p-1" style="max-height: 160px; object-fit: contain;" />
-                                }
-                                else
-                                {
-                                    <img src="" id="qrPreviewImg" alt="QR Code" class="rounded border bg-white p-1" style="max-height: 160px; display:none;" />
-                                    <div id="qrEmptyHint" class="text-muted small py-4"><i class="bi bi-qr-code fs-2 d-block mb-1"></i>Chưa tải lên ảnh mã QR</div>
-                                }
+                            <div class="border border-primary rounded-4 p-3 bg-light">
+                                <div class="small fw-bold text-primary mb-2">Xem trước Mã VietQR Động (Mẫu 55.000 ₫)</div>
+                                <img src="https://img.vietqr.io/image/MB-@(string.IsNullOrWhiteSpace(f.BankAccountNumber) ? "0988776655" : f.BankAccountNumber.Trim())-compact2.png?amount=55000&addInfo=TT%20CF-DEMO&accountName=@Uri.EscapeDataString(string.IsNullOrWhiteSpace(f.BankAccountHolder) ? "DAT MOC COFFEE" : f.BankAccountHolder)"
+                                     alt="VietQR Preview"
+                                     class="rounded-3 border bg-white p-1 shadow-sm"
+                                     style="max-height: 175px; object-fit: contain;" />
+                                <div class="small text-muted mt-2">Tự động in trên Hóa đơn K80, Quầy POS &amp; Đặt món Online</div>
                             </div>
                         </div>
                     </div>

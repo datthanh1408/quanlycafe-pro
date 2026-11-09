@@ -16,8 +16,43 @@ public class CatalogController : Controller
         _db = db;
     }
 
+    [HttpGet("/qr/{tableCode}")]
+    public async Task<IActionResult> ScanTableQr(string tableCode)
+    {
+        if (!string.IsNullOrWhiteSpace(tableCode))
+        {
+            var codeNorm = tableCode.Trim().ToUpperInvariant();
+            var tbl = await _db.CafeTables
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => !t.IsDeleted && t.IsActive && t.Code.ToUpper() == codeNorm);
+
+            if (tbl != null)
+            {
+                HttpContext.Session.SetInt32("TableQr_TableId", tbl.Id);
+                HttpContext.Session.SetString("TableQr_TableCode", tbl.Code);
+                HttpContext.Session.SetString("TableQr_TableZone", tbl.Zone);
+                TempData["ToastSuccess"] = $"Đã kết nối Bàn {tbl.Code} ({tbl.Zone})! Quý khách chọn món để gửi thẳng xuống quầy pha chế.";
+                return Redirect($"/menu?table={Uri.EscapeDataString(tbl.Code)}");
+            }
+        }
+
+        TempData["ToastWarning"] = "Không tìm thấy mã bàn tương ứng. Quý khách vẫn có thể xem menu và chọn bàn khi thanh toán.";
+        return Redirect("/menu");
+    }
+
+    [HttpGet("/qr/clear")]
+    public IActionResult ClearTableQr()
+    {
+        HttpContext.Session.Remove("TableQr_TableId");
+        HttpContext.Session.Remove("TableQr_TableCode");
+        HttpContext.Session.Remove("TableQr_TableZone");
+        TempData["ToastSuccess"] = "Đã hủy chọn bàn QR.";
+        return Redirect("/menu");
+    }
+
     [HttpGet("/menu")]
     public async Task<IActionResult> Menu(
+        string? table = null,
         string? keyword = null,
         int? categoryId = null,
         decimal? minPrice = null,
@@ -26,6 +61,23 @@ public class CatalogController : Controller
         string sort = "popular",
         int page = 1)
     {
+        if (!string.IsNullOrWhiteSpace(table))
+        {
+            var codeNorm = table.Trim().ToUpperInvariant();
+            var tbl = await _db.CafeTables
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => !t.IsDeleted && t.IsActive && t.Code.ToUpper() == codeNorm);
+            if (tbl != null)
+            {
+                HttpContext.Session.SetInt32("TableQr_TableId", tbl.Id);
+                HttpContext.Session.SetString("TableQr_TableCode", tbl.Code);
+                HttpContext.Session.SetString("TableQr_TableZone", tbl.Zone);
+            }
+        }
+
+        ViewBag.SelectedTableId = HttpContext.Session.GetInt32("TableQr_TableId");
+        ViewBag.SelectedTableCode = HttpContext.Session.GetString("TableQr_TableCode");
+        ViewBag.SelectedTableZone = HttpContext.Session.GetString("TableQr_TableZone");
         page = Math.Max(1, page);
         const int pageSize = 9;
 

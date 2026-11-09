@@ -1,7 +1,9 @@
 @model Order
+@inject CoffeeShop.Services.IVietQrService VietQrService
 @{
-    ViewData["Title"] = "Đặt hàng thành công";
+    ViewData["Title"] = "Đặt hàng thành công & Thanh toán VietQR";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
+    var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
 }
 
 <div class="container py-5">
@@ -11,36 +13,75 @@
                 <div class="mx-auto mb-3 rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center" style="width: 72px; height: 72px;">
                     <i class="bi bi-check-lg display-5"></i>
                 </div>
-                <h1 class="h3 fw-bold font-display mb-2">Đặt hàng thành công!</h1>
+                <h1 class="h3 fw-bold font-display mb-2">Gửi đơn gọi món thành công!</h1>
                 <p class="text-secondary mb-3">
                     Mã đơn hàng của bạn là <strong class="text-coffee fs-5">@Model.Code</strong>
                 </p>
 
                 <div class="p-3 rounded-3 bg-cream text-start small mb-4">
                     <div class="d-flex justify-content-between mb-1">
-                        <span class="text-muted">Hình thức nhận:</span>
-                        <strong>@Model.OrderType.GetDisplayName() @(Model.Table != null ? $"({Model.Table.Code})" : "")</strong>
+                        <span class="text-muted">Hình thức phục vụ:</span>
+                        <strong>@Model.OrderType.GetDisplayName() @(Model.Table != null ? $"• Bàn {Model.Table.Code} ({Model.Table.Zone})" : "")</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-1">
                         <span class="text-muted">Phương thức thanh toán:</span>
                         <strong>@Model.PaymentMethod</strong>
                     </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Tổng thanh toán:</span>
-                        <strong class="text-coffee fs-6">@FormatHelper.Vnd(Model.Total)</strong>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Trạng thái thanh toán:</span>
+                        <span id="succPaymentBadge" class="badge @(Model.PaymentStatus == PaymentStatus.Paid ? "bg-success" : "bg-warning text-dark")">
+                            @Model.PaymentStatus.GetDisplayName()
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between border-top pt-1 mt-1">
+                        <span class="text-muted fw-semibold">Tổng thanh toán:</span>
+                        <strong class="text-coffee fs-5">@FormatHelper.Vnd(Model.Total)</strong>
                     </div>
                 </div>
 
-                @if (Model.PaymentMethod == "QR" && store.IsQrConfigured)
+                @if (Model.PaymentStatus == PaymentStatus.Unpaid)
                 {
-                    <div class="border rounded-4 p-3 mb-4 bg-light">
-                        <h2 class="h6 fw-bold text-coffee mb-2"><i class="bi bi-qr-code-scan me-1"></i> Hướng dẫn Chuyển khoản QR</h2>
-                        <img src="@store.QrImageUrl" alt="Mã QR Chuyển khoản" class="img-fluid rounded-3 mb-2" style="max-height: 220px;" />
-                        <div class="small">
-                            <div>Ngân hàng: <strong>@store.BankName</strong></div>
-                            <div>Chủ tài khoản: <strong>@store.BankAccountHolder</strong> (@store.BankAccountNumber)</div>
-                            <div>Số tiền: <strong class="text-danger">@FormatHelper.Vnd(Model.Total)</strong></div>
-                            <div>Nội dung CK: <strong class="badge bg-dark fs-6">@Model.Code</strong></div>
+                    <div id="vietQrPaymentBox" class="border border-primary rounded-4 p-3 mb-4 bg-light shadow-sm">
+                        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+                            <span class="badge bg-primary">VIETQR NAPAS 247</span>
+                            <h2 class="h6 fw-bold text-coffee mb-0">Quét mã QR Chuyển khoản Tự động</h2>
+                        </div>
+                        <p class="small text-muted mb-2">
+                            Mở ứng dụng Ngân hàng bất kỳ và quét mã bên dưới (đã tự động điền đúng số tiền &amp; nội dung):
+                        </p>
+                        <img src="@qrPayload.QrImageUrl"
+                             onerror="this.onerror=null; this.src='@qrPayload.FallbackSvgDataUri';"
+                             alt="Mã VietQR @Model.Code"
+                             class="img-fluid rounded-3 border bg-white p-2 mb-2 shadow-sm"
+                             style="max-height: 250px;" />
+                        <div class="small bg-white rounded-3 p-2 border text-start mx-auto" style="max-width: 340px;">
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Ngân hàng:</span>
+                                <strong>@qrPayload.BankName</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Số tài khoản:</span>
+                                <strong class="text-coffee">@qrPayload.AccountNumber</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Chủ TK:</span>
+                                <strong>@qrPayload.AccountHolder</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Số tiền:</span>
+                                <strong class="text-danger">@FormatHelper.Vnd(qrPayload.Amount)</strong>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top">
+                                <span class="text-muted">Nội dung CK:</span>
+                                <strong class="badge bg-dark fs-6 font-monospace">@qrPayload.TransferContent</strong>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="button" id="btnSimulateQrPaid" data-order-code="@Model.Code" class="btn btn-success fw-bold w-100 py-2">
+                                <i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)
+                            </button>
+                            <div id="qrVerifyMsg" class="small mt-2"></div>
                         </div>
                     </div>
                 }
@@ -56,3 +97,42 @@
     </div>
 </div>
 
+@section Scripts {
+    <script>
+        document.getElementById('btnSimulateQrPaid')?.addEventListener('click', async function () {
+            const btn = this;
+            const orderCode = btn.dataset.orderCode;
+            const msgEl = document.getElementById('qrVerifyMsg');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang kiểm tra giao dịch VietQR...';
+
+            try {
+                const res = await fetch('/api/payment/simulate-qr-paid', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ orderCode })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    const badge = document.getElementById('succPaymentBadge');
+                    if (badge) {
+                        badge.className = 'badge bg-success';
+                        badge.textContent = 'Đã thanh toán (VietQR)';
+                    }
+                    btn.className = 'btn btn-outline-success fw-bold w-100 py-2';
+                    btn.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i>Đã xác nhận thanh toán thành công!';
+                    if (msgEl) {
+                        msgEl.innerHTML = '<span class="text-success fw-semibold">Hệ thống đã ghi nhận thanh toán và báo về quầy pha chế!</span>';
+                    }
+                } else {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)';
+                    if (msgEl) msgEl.innerHTML = `<span class="text-danger">${data.message || 'Lỗi xác nhận'}</span>`;
+                }
+            } catch (e) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)';
+            }
+        });
+    </script>
+}

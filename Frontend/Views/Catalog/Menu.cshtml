@@ -2,9 +2,38 @@
 @{
     ViewData["Title"] = "Thực đơn";
     var baseQuery = $"/menu?keyword={Uri.EscapeDataString(Model.Keyword ?? "")}&categoryId={Model.CategoryId}&minPrice={Model.MinPrice}&maxPrice={Model.MaxPrice}&onlyAvailable={Model.OnlyAvailable.ToString().ToLower()}&sort={Model.Sort}";
+    var selectedTableCode = ViewBag.SelectedTableCode as string;
+    var selectedTableZone = ViewBag.SelectedTableZone as string;
 }
 
 <div class="container py-4 py-lg-5">
+    @if (!string.IsNullOrWhiteSpace(selectedTableCode))
+    {
+        <div class="alert alert-success border-0 shadow-sm rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 py-3 px-4">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-qr-code-scan fs-5"></i>
+                </div>
+                <div>
+                    <div class="fw-bold text-dark fs-6">
+                        Đang gọi món tại bàn: <span class="badge bg-dark fs-6 ms-1">@selectedTableCode</span>
+                        @if (!string.IsNullOrWhiteSpace(selectedTableZone))
+                        {
+                            <span class="text-muted small ms-1">(@selectedTableZone)</span>
+                        }
+                    </div>
+                    <div class="small text-secondary">Chọn món yêu thích bên dưới, đơn sẽ được gửi trực tiếp xuống quầy Bar và phục vụ tận bàn!</div>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/cart" class="btn btn-sm btn-coffee fw-semibold">
+                    <i class="bi bi-bag-check-fill me-1"></i>Xem giỏ &amp; Gửi đơn
+                </a>
+                <a href="/qr/clear" class="btn btn-sm btn-outline-secondary">Đổi bàn</a>
+            </div>
+        </div>
+    }
+
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
             <span class="text-accent fw-bold small text-uppercase">Thưởng thức trọn vị</span>
