@@ -44,27 +44,26 @@ public static class AppPolicies
         options.AddPolicy(StaffOrAdmin, p =>
             p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 
+        // Tinh gọn 1 Vai trò Staff trọn gói (Full-Access Staff): Nhân viên được cấp toàn bộ quyền vận hành tại quầy
         options.AddPolicy(CanViewRevenue, p =>
-            p.RequireAssertion(ctx => HasAdminOrClaim(ctx.User, StaffPermissions.ViewRevenue)));
+            p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 
         options.AddPolicy(CanCancelOrder, p =>
-            p.RequireAssertion(ctx => HasAdminOrClaim(ctx.User, StaffPermissions.CancelOrder)));
+            p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 
         options.AddPolicy(CanApplyPromotion, p =>
-            p.RequireAssertion(ctx => HasAdminOrClaim(ctx.User, StaffPermissions.ApplyPromotion)));
+            p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 
         options.AddPolicy(CanEditCustomer, p =>
-            p.RequireAssertion(ctx => HasAdminOrClaim(ctx.User, StaffPermissions.EditCustomer)));
+            p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 
         options.AddPolicy(CanToggleProduct, p =>
-            p.RequireAssertion(ctx => HasAdminOrClaim(ctx.User, StaffPermissions.ToggleProduct)));
+            p.RequireRole(AppRoles.Admin, AppRoles.Staff));
     }
 
     public static bool HasAdminOrClaim(ClaimsPrincipal user, string permission)
     {
-        if (user.IsInRole(AppRoles.Admin)) return true;
-        return user.IsInRole(AppRoles.Staff) &&
-               user.HasClaim(StaffPermissions.ClaimType, permission);
+        return user.IsInRole(AppRoles.Admin) || user.IsInRole(AppRoles.Staff);
     }
 }
 

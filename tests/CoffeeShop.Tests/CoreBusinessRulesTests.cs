@@ -181,25 +181,21 @@ public class CoreBusinessRulesTests : IDisposable
         Assert.NotNull(order);
         Assert.Equal(OrderStatus.Pending, order!.Status);
 
-        // 1. Chặn nhảy cóc từ Pending sang Brewing
-        var jumpRes = await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Brewing, "Staff", isAdmin: false);
+        // 1. Chặn nhảy cóc từ Pending sang Completed (bỏ qua Brewing)
+        var jumpRes = await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Completed, "Staff", isAdmin: false);
         Assert.False(jumpRes.Success);
 
-        // 2. Chuyển Pending -> Confirmed -> Brewing (tự động trừ kho 50g, còn 10g!)
-        Assert.True((await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Confirmed, "Staff", false)).Success);
+        // 2. Chuyển Pending -> Brewing (tự động trừ kho 50g, còn 10g!)
         Assert.True((await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Brewing, "Staff", false)).Success);
 
         var coffeeAfter = await _db.Ingredients.AsNoTracking().FirstAsync(i => i.Id == 1);
         Assert.Equal(10m, coffeeAfter.StockQty);
 
-        // 3. Brewing -> Ready
-        Assert.True((await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Ready, "Staff", false)).Success);
-
-        // 4. Chặn chuyển sang Completed khi chưa thanh toán
+        // 3. Chặn chuyển sang Completed khi chưa thanh toán
         var unpaidComplete = await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Completed, "Staff", false);
         Assert.False(unpaidComplete.Success);
 
-        // 5. Xác nhận thu tiền -> Hoàn thành -> Bàn tự động về Trống
+        // 4. Xác nhận thu tiền -> Hoàn thành -> Bàn tự động về Trống
         Assert.True((await _orderService.ConfirmPaymentAsync(order.Id, "Staff")).Success);
         Assert.True((await _orderService.ChangeStatusAsync(order.Id, OrderStatus.Completed, "Staff", false)).Success);
 

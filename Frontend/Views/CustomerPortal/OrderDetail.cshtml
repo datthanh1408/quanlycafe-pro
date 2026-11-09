@@ -3,8 +3,8 @@
     ViewData["Title"] = $"Đơn hàng {Model.Code}";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
     var steps = Model.OrderType == OrderType.Delivery
-        ? new[] { OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Brewing, OrderStatus.Ready, OrderStatus.Delivering, OrderStatus.Completed }
-        : new[] { OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Brewing, OrderStatus.Ready, OrderStatus.Completed };
+        ? new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Delivering, OrderStatus.Completed }
+        : new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Completed };
     int currentStepIdx = Array.IndexOf(steps, Model.Status);
 }
 

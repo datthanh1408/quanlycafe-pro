@@ -59,34 +59,23 @@
             </div>
         </div>
 
-        <!-- Ma trận quyền mở rộng (Claims Staff.*) -->
+        <!-- Quyền hạn vận hành thống nhất của Staff -->
         <div class="card card-coffee">
             <div class="card-header bg-white fw-bold py-3">
-                <i class="bi bi-shield-lock-fill text-coffee me-2"></i>Quyền hạn mở rộng được Admin cấp
+                <i class="bi bi-shield-check text-coffee me-2"></i>Phạm vi Quyền hạn Vận hành (Staff Full-Access)
             </div>
-            <ul class="list-group list-group-flush">
-                @foreach (var perm in Model.Permissions)
-                {
-                    <li class="list-group-item d-flex align-items-center justify-content-between py-3">
-                        <div>
-                            <div class="fw-semibold small">@perm.Description</div>
-                            <code class="small text-muted">@perm.ClaimValue</code>
-                        </div>
-                        @if (perm.IsGranted)
-                        {
-                            <span class="badge bg-success px-3 py-2">
-                                <i class="bi bi-check-lg me-1"></i>Đã cấp
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-secondary px-3 py-2">
-                                <i class="bi bi-lock-fill me-1"></i>Không cấp
-                            </span>
-                        }
-                    </li>
-                }
-            </ul>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    Hệ thống áp dụng <strong>1 vai trò Nhân viên (Staff) duy nhất</strong> để bạn thao tác trọn vẹn tại quầy mà không bị khóa tính năng:
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-check-lg me-1"></i>Bán hàng POS &amp; Áp mã KM</span>
+                    <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-check-lg me-1"></i>Quản lý Đơn &amp; Hủy đơn có lý do</span>
+                    <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-check-lg me-1"></i>Sơ đồ bàn, Gộp / Chuyển bàn</span>
+                    <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-check-lg me-1"></i>Bật / Tắt món hết hàng tạm thời</span>
+                    <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-check-lg me-1"></i>Mở / Đóng ca &amp; Xem doanh thu ca</span>
+                </div>
+            </div>
         </div>
     </div>
 

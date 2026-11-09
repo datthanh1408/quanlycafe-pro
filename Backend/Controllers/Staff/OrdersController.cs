@@ -40,18 +40,14 @@ public class OrdersController : Controller
             ? new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Delivering,
                 OrderStatus.Completed
             }
             : new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Completed
             };
     }
@@ -60,6 +56,10 @@ public class OrdersController : Controller
     {
         if (current is OrderStatus.Completed or OrderStatus.Cancelled)
             return null;
+
+        // Tương thích dữ liệu cũ nếu có đơn đang ở Confirmed hoặc Ready
+        if (current == OrderStatus.Confirmed) return OrderStatus.Brewing;
+        if (current == OrderStatus.Ready) return type == OrderType.Delivery ? OrderStatus.Delivering : OrderStatus.Completed;
 
         var flow = GetFlowForOrderType(type);
         var idx = flow.IndexOf(current);

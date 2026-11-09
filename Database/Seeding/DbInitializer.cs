@@ -110,14 +110,9 @@ public static class DbInitializer
 
             if (!string.IsNullOrWhiteSpace(staffPwd))
             {
-                staff1User = await EnsureUserAsync(userManager, db, staffEmail, staffPwd, "Nguyễn Minh Khôi (Ca trưởng)", "0912345678", AppRoles.Staff,
-                    employeePos: "Ca trưởng Barista", permissions: StaffPermissions.All.Keys.ToList());
-            }
-
-            if (!string.IsNullOrWhiteSpace(staff2Pwd))
-            {
-                staff2User = await EnsureUserAsync(userManager, db, staff2Email, staff2Pwd, "Trần Thảo Vy (Phục vụ)", "0987654321", AppRoles.Staff,
-                    employeePos: "Nhân viên phục vụ", permissions: null);
+                staff1User = await EnsureUserAsync(userManager, db, staffEmail, staffPwd, "Nguyễn Minh Khôi (Nhân viên)", "0912345678", AppRoles.Staff,
+                    employeePos: "Nhân viên Quầy & Phục vụ", permissions: StaffPermissions.All.Keys.ToList());
+                staff2User = staff1User;
             }
 
             if (!string.IsNullOrWhiteSpace(custPwd))
@@ -524,11 +519,7 @@ public static class DbInitializer
                 }
                 else
                 {
-                    if (created.Status == OrderStatus.Pending)
-                        await orderService.ChangeStatusAsync(created.Id, OrderStatus.Confirmed, actor, isAdmin: true);
-
                     await orderService.ChangeStatusAsync(created.Id, OrderStatus.Brewing, actor, isAdmin: true);
-                    await orderService.ChangeStatusAsync(created.Id, OrderStatus.Ready, actor, isAdmin: true);
                     await orderService.ConfirmPaymentAsync(created.Id, actor);
                     await orderService.ChangeStatusAsync(created.Id, OrderStatus.Completed, actor, isAdmin: true);
 
@@ -542,7 +533,7 @@ public static class DbInitializer
             }
 
             // Tạo thêm 4 đơn đang hoạt động thực tế ngay lúc này (2 đơn mở tại bàn để sơ đồ 3D có khách ngồi + tách cà phê bốc khói, 2 đơn online mới!)
-            var actorNow = staff1User?.FullName ?? "Ca trưởng";
+            var actorNow = staff1User?.FullName ?? "Nhân viên";
 
             // Đơn bàn T1-02 (Đang pha chế)
             var (_, t1Order, _) = await orderService.CreateOrderAsync(new CreateOrderRequestDto
@@ -566,7 +557,7 @@ public static class DbInitializer
                 await orderService.ChangeStatusAsync(t1Order.Id, OrderStatus.Brewing, actorNow, isAdmin: false);
             }
 
-            // Đơn bàn SV-01 Sân vườn (Sẵn sàng nhận - khách đang ngồi thưởng thức chờ thanh toán)
+            // Đơn bàn SV-01 Sân vườn (Đang pha chế / phục vụ - khách đang ngồi thưởng thức chờ thanh toán)
             var (_, svOrder, _) = await orderService.CreateOrderAsync(new CreateOrderRequestDto
             {
                 StaffId = staff1User?.Id,
@@ -586,7 +577,6 @@ public static class DbInitializer
             if (svOrder != null)
             {
                 await orderService.ChangeStatusAsync(svOrder.Id, OrderStatus.Brewing, actorNow, isAdmin: false);
-                await orderService.ChangeStatusAsync(svOrder.Id, OrderStatus.Ready, actorNow, isAdmin: false);
             }
 
             // 2 Đơn Online của Customer đang chờ xác nhận
