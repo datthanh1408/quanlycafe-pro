@@ -357,18 +357,14 @@ public class OrdersAdminController : Controller
             ? new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Delivering,
                 OrderStatus.Completed
             }
             : new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Completed
             };
     }

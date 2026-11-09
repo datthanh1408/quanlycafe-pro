@@ -148,10 +148,8 @@ public class OrderService : IOrderService
                         .FirstOrDefaultAsync();
                 }
 
-                // Đơn tạo từ POS bắt đầu ở trạng thái "Đã xác nhận" (Mục 6.1)
-                var initialStatus = request.Source == OrderSource.POS
-                    ? OrderStatus.Confirmed
-                    : OrderStatus.Pending;
+                // Quy trình 3 bước tinh gọn: Mọi đơn khởi tạo ở trạng thái Chờ pha chế (Pending) -> Đang pha chế (Brewing) -> Hoàn thành (Completed)
+                var initialStatus = OrderStatus.Pending;
 
                 var code = await GenerateOrderCodeAsync(createdUtc);
 
@@ -410,18 +408,14 @@ public class OrderService : IOrderService
             ? new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Delivering,
                 OrderStatus.Completed
             }
             : new List<OrderStatus>
             {
                 OrderStatus.Pending,
-                OrderStatus.Confirmed,
                 OrderStatus.Brewing,
-                OrderStatus.Ready,
                 OrderStatus.Completed
             };
     }

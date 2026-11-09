@@ -14,6 +14,12 @@ public class AuditService : IAuditService
     private readonly AppDbContext _db;
     private readonly IHttpContextAccessor _http;
 
+    // Chỉ lưu các hành động nhạy cảm về tài chính, kho và bảo mật để giảm tải DB
+    private static readonly HashSet<string> CriticalActionKeywords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Cancel", "Refund", "Rollback", "Stock", "Inventory", "Shift", "Lock", "Unlock", "Reset", "Delete", "CreateEmployee"
+    };
+
     public AuditService(AppDbContext db, IHttpContextAccessor http)
     {
         _db = db;
@@ -30,6 +36,11 @@ public class AuditService : IAuditService
         string? userEmail = null,
         string? ipAddress = null)
     {
+        if (!string.IsNullOrWhiteSpace(action) &&
+            !CriticalActionKeywords.Any(k => action.Contains(k, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
         var ctx = _http.HttpContext;
         var resolvedUserId = userId ?? ctx?.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         var resolvedEmail = userEmail ?? ctx?.User?.Identity?.Name;
