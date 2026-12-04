@@ -149,9 +149,10 @@ public static class DbInitializer
             }
         }
 
-        // 4. Nếu đã có danh mục & sản phẩm thì dừng để không ghi đè dữ liệu thật
+        // 4. Nếu đã có danh mục & sản phẩm thì đồng bộ ảnh sản phẩm mẫu (nếu vẫn dùng SVG cũ) rồi dừng
         if (await db.Categories.AnyAsync())
         {
+            await SyncSeedProductMediaAsync(db);
             return;
         }
 
@@ -235,7 +236,7 @@ public static class DbInitializer
                 CategoryId = cat.Id,
                 Name = name,
                 Description = desc,
-                ImageUrl = $"/images/seed/{img}",
+                ImageUrl = $"/images/products/{img}",
                 BasePrice = priceS,
                 AllowTemperature = allowTemp,
                 AllowSugar = allowSugar,
@@ -270,7 +271,7 @@ public static class DbInitializer
                 CategoryId = cat.Id,
                 Name = name,
                 Description = desc,
-                ImageUrl = $"/images/seed/{img}",
+                ImageUrl = $"/images/products/{img}",
                 BasePrice = priceStandard,
                 AllowTemperature = false,
                 AllowSugar = false,
@@ -297,75 +298,75 @@ public static class DbInitializer
         var products = new List<Product>
         {
             // Cà phê (6 món)
-            AddDrink(catCoffee, "Cà Phê Đen Đá Mộc", "Chiết xuất phin truyền thống từ hạt Robusta Đắk Lắk rang mộc đậm đà, hậu vị ngọt sâu.", "ca-phe-den.svg",
+            AddDrink(catCoffee, "Cà Phê Đen Đá Mộc", "Chiết xuất phin truyền thống từ hạt Robusta Đắk Lắk rang mộc đậm đà, hậu vị ngọt sâu.", "ca-phe-den-da-moc.jpg",
                 29000, 35000, 42000, "#24130B", true, coffeeToppings,
                 new[] { (ingRobusta, 25m), (ingSugarSyrup, 10m) }),
-            AddDrink(catCoffee, "Cà Phê Sữa Đá Sài Gòn", "Sự hòa quyện kinh điển giữa cà phê phin đậm đặc và sữa đặc béo thơm chuẩn vị Sài Gòn.", "ca-phe-sua.svg",
+            AddDrink(catCoffee, "Cà Phê Sữa Đá Sài Gòn", "Sự hòa quyện kinh điển giữa cà phê phin đậm đặc và sữa đặc béo thơm chuẩn vị Sài Gòn.", "ca-phe-sua-da-sai-gon.jpg",
                 32000, 39000, 45000, "#6F4E37", true, coffeeToppings,
                 new[] { (ingRobusta, 25m), (ingCondensedMilk, 30m) }),
-            AddDrink(catCoffee, "Bạc Xỉu Cốt Dừa Đạt Mộc", "Sữa tươi quyện cốt dừa béo ngậy phủ lớp kem cà phê đánh bông thơm lừng.", "bac-xiu.svg",
+            AddDrink(catCoffee, "Bạc Xỉu Cốt Dừa Đạt Mộc", "Sữa tươi quyện cốt dừa béo ngậy phủ lớp kem cà phê đánh bông thơm lừng.", "bac-xiu-cot-dua.jpg",
                 39000, 45000, 52000, "#B88B64", true, coffeeToppings,
                 new[] { (ingRobusta, 15m), (ingFreshMilk, 80m), (ingCoconutCream, 30m), (ingCondensedMilk, 25m) }),
-            AddDrink(catCoffee, "Espresso Nguyên Bản Cầu Đất", "100% hạt Arabica Cầu Đất chiết xuất áp suất cao với lớp crema vàng óng mịn màng.", "espresso.svg",
+            AddDrink(catCoffee, "Espresso Nguyên Bản Cầu Đất", "100% hạt Arabica Cầu Đất chiết xuất áp suất cao với lớp crema vàng óng mịn màng.", "espresso-cau-dat.jpg",
                 35000, 42000, 49000, "#2B170E", false, new[] { topEspresso, topOatmilk },
                 new[] { (ingArabica, 18m) }, allowIce: false),
-            AddDrink(catCoffee, "Caramel Latte Nghệ Thuật", "Espresso Arabica êm dịu hòa cùng sữa tươi đánh nóng mịn như nhung và sốt caramel.", "latte.svg",
+            AddDrink(catCoffee, "Caramel Latte Nghệ Thuật", "Espresso Arabica êm dịu hòa cùng sữa tươi đánh nóng mịn như nhung và sốt caramel.", "caramel-latte.jpg",
                 45000, 52000, 59000, "#9C7355", true, coffeeToppings,
                 new[] { (ingArabica, 18m), (ingFreshMilk, 150m), (ingSugarSyrup, 15m) }),
-            AddDrink(catCoffee, "Cold Brew Cam Sả Thanh Mát", "Cà phê ủ lạnh suốt 18 giờ kết hợp nước cam vàng tươi và hương sả dịu nhẹ.", "cold-brew.svg",
+            AddDrink(catCoffee, "Cold Brew Cam Sả Thanh Mát", "Cà phê ủ lạnh suốt 18 giờ kết hợp nước cam vàng tươi và hương sả dịu nhẹ.", "cold-brew-cam-sa.jpg",
                 49000, 55000, 62000, "#5A2D0C", false, new[] { topPeach, topWhiteBoba },
                 new[] { (ingArabica, 20m), (ingFreshOrange, 60m), (ingSugarSyrup, 15m) }, allowTemp: false),
 
             // Trà trái cây (4 món)
-            AddDrink(catTea, "Trà Đào Cam Sả Đạt Mộc", "Hồng trà ủ thơm quyện cam vàng tươi, sả cây đập dập và miếng đào ngâm giòn ngọt.", "tra-dao-cam-sa.svg",
+            AddDrink(catTea, "Trà Đào Cam Sả Đạt Mộc", "Hồng trà ủ thơm quyện cam vàng tươi, sả cây đập dập và miếng đào ngâm giòn ngọt.", "tra-dao-cam-sa.jpg",
                 42000, 49000, 55000, "#D97706", true, teaToppings,
                 new[] { (ingBlackTea, 150m), (ingPeachSlice, 40m), (ingFreshOrange, 40m), (ingSugarSyrup, 20m) }),
-            AddDrink(catTea, "Trà Vải Hoa Hồng Đà Lạt", "Lục trà thanh khiết kết hợp trái vải mọng nước và hương cánh hoa hồng tự nhiên.", "tra-vai-hoa-hong.svg",
+            AddDrink(catTea, "Trà Vải Hoa Hồng Đà Lạt", "Lục trà thanh khiết kết hợp trái vải mọng nước và hương cánh hoa hồng tự nhiên.", "tra-vai-hoa-hong.jpg",
                 42000, 49000, 55000, "#E11D48", false, teaToppings,
                 new[] { (ingJasmineTea, 150m), (ingLychee, 45m), (ingSugarSyrup, 20m) }),
-            AddDrink(catTea, "Trà Ô Long Sen Vàng Macchiato", "Trà Ô Long Bảo Lộc thanh tao, hạt sen bùi bở phủ lớp kem phô mai mặn ngọt.", "tra-sen-vang.svg",
+            AddDrink(catTea, "Trà Ô Long Sen Vàng Macchiato", "Trà Ô Long Bảo Lộc thanh tao, hạt sen bùi bở phủ lớp kem phô mai mặn ngọt.", "tra-o-long-sen-vang.jpg",
                 45000, 52000, 59000, "#B45309", true, teaToppings,
                 new[] { (ingOolongTea, 160m), (ingWhipping, 35m), (ingSugarSyrup, 15m) }),
-            AddDrink(catTea, "Lục Trà Hoa Nhài Nguyên Lá", "Trà xanh ướp hoa nhài tự nhiên vị chát nhẹ đầu lưỡi, hậu ngọt thanh tinh tế.", "tra-xanh-nhai.svg",
+            AddDrink(catTea, "Lục Trà Hoa Nhài Nguyên Lá", "Trà xanh ướp hoa nhài tự nhiên vị chát nhẹ đầu lưỡi, hậu ngọt thanh tinh tế.", "luc-tra-hoa-nhai.jpg",
                 35000, 42000, 48000, "#84CC16", false, teaToppings,
                 new[] { (ingJasmineTea, 180m), (ingSugarSyrup, 20m) }),
 
             // Trà sữa (4 món)
-            AddDrink(catMilkTea, "Trà Sữa Trân Châu Đường Đen", "Hồng trà sữa béo mịn vân sốt đường đen Hàn Quốc cùng trân châu dẻo ấm.", "tra-sua-tran-chau.svg",
+            AddDrink(catMilkTea, "Trà Sữa Trân Châu Đường Đen", "Hồng trà sữa béo mịn vân sốt đường đen Hàn Quốc cùng trân châu dẻo ấm.", "tra-sua-tran-chau-duong-den.jpg",
                 45000, 52000, 59000, "#B08968", true, milkTeaToppings,
                 new[] { (ingBlackTea, 120m), (ingFreshMilk, 100m), (ingBrownSugar, 30m) }),
-            AddDrink(catMilkTea, "Trà Sữa Ô Long Rang Đậm Vị", "Trà Ô Long rang lửa vừa dậy hương khói nhẹ quyện sữa tươi thanh trùng.", "tra-sua-oolong.svg",
+            AddDrink(catMilkTea, "Trà Sữa Ô Long Rang Đậm Vị", "Trà Ô Long rang lửa vừa dậy hương khói nhẹ quyện sữa tươi thanh trùng.", "tra-sua-o-long-rang.jpg",
                 45000, 52000, 58000, "#A47551", false, milkTeaToppings,
                 new[] { (ingOolongTea, 140m), (ingFreshMilk, 90m), (ingCondensedMilk, 20m) }),
-            AddDrink(catMilkTea, "Matcha Latte Uji Kem Mịn", "Bột trà xanh Matcha Uji Nhật Bản đánh bông thủ công cùng sữa tươi thơm ngậy.", "matcha-latte.svg",
+            AddDrink(catMilkTea, "Matcha Latte Uji Kem Mịn", "Bột trà xanh Matcha Uji Nhật Bản đánh bông thủ công cùng sữa tươi thơm ngậy.", "matcha-latte-uji.jpg",
                 49000, 55000, 62000, "#4D7C0F", true, milkTeaToppings,
                 new[] { (ingMatcha, 12m), (ingFreshMilk, 150m), (ingSugarSyrup, 20m) }),
-            AddDrink(catMilkTea, "Trà Sữa Khoai Môn Tươi Nghiền", "Khoai môn tươi hấp chín nghiền mịn kết hợp trà lài sữa ngọt dịu tự nhiên.", "tra-sua-khoai-mon.svg",
-                49000, 55000, 62000, "#9333EA", false, milkTeaToppings,
+            AddDrink(catMilkTea, "Trà Sữa Khoai Môn Tươi Nghiền", "Khoai môn tươi hấp chín nghiền mịn kết hợp trà lài sữa ngọt dịu tự nhiên.", "tra-sua-khoai-mon.jpg",
+                49000, 55000, 62000, "#C4A6C9", false, milkTeaToppings,
                 new[] { (ingJasmineTea, 100m), (ingFreshMilk, 100m), (ingTaroPaste, 55m) }),
 
             // Nước ép & Sinh tố (4 món)
-            AddDrink(catJuice, "Nước Ép Cam Vàng Nguyên Chất", "Ép tươi trực tiếp từ cam sành chín mọng giàu Vitamin C không pha nước.", "nuoc-ep-cam.svg",
+            AddDrink(catJuice, "Nước Ép Cam Vàng Nguyên Chất", "Ép tươi trực tiếp từ cam sành chín mọng giàu Vitamin C không pha nước.", "nuoc-ep-cam.jpg",
                 42000, 49000, 55000, "#FB923C", false, juiceToppings,
                 new[] { (ingFreshOrange, 250m), (ingSugarSyrup, 10m) }, allowTemp: false),
-            AddDrink(catJuice, "Nước Ép Dưa Hấu Bạc Hà", "Dưa hấu đỏ ép lạnh giải nhiệt tức thì điểm lá bạc hà the mát.", "nuoc-ep-dua-hau.svg",
+            AddDrink(catJuice, "Nước Ép Dưa Hấu Bạc Hà", "Dưa hấu đỏ ép lạnh giải nhiệt tức thì điểm lá bạc hà the mát.", "nuoc-ep-dua-hau.jpg",
                 39000, 45000, 52000, "#DC2626", false, juiceToppings,
                 new[] { (ingFreshFruit, 240m), (ingSugarSyrup, 10m) }, allowTemp: false),
-            AddDrink(catJuice, "Sinh Tố Bơ Sáp Đắk Lắk", "Bơ sáp dẻo quánh xay cùng sữa đặc và đá tuyết mịn tan đầu lưỡi.", "sinh-to-bo.svg",
+            AddDrink(catJuice, "Sinh Tố Bơ Sáp Đắk Lắk", "Bơ sáp dẻo quánh xay cùng sữa đặc và đá tuyết mịn tan đầu lưỡi.", "sinh-to-bo-sap-dak-lak.jpg",
                 49000, 55000, 65000, "#84CC16", false, Array.Empty<Topping>(),
                 new[] { (ingFreshFruit, 180m), (ingCondensedMilk, 35m), (ingFreshMilk, 60m) }, allowTemp: false),
-            AddDrink(catJuice, "Sinh Tố Xoài Cát Hòa Lộc", "Xoài cát chín thơm ngọt tự nhiên xay mịn cung cấp năng lượng tươi mới.", "sinh-to-xoai.svg",
+            AddDrink(catJuice, "Sinh Tố Xoài Cát Hòa Lộc", "Xoài cát chín thơm ngọt tự nhiên xay mịn cung cấp năng lượng tươi mới.", "sinh-to-xoai.jpg",
                 49000, 55000, 65000, "#FACC15", false, juiceToppings,
                 new[] { (ingFreshFruit, 180m), (ingCondensedMilk, 25m), (ingFreshMilk, 50m) }, allowTemp: false),
 
             // Bánh ngọt (4 món)
-            AddBakery(catBakery, "Bánh Sừng Bò Bơ Pháp (Croissant)", "Vỏ bánh ngàn lớp giòn rụm thơm nức bơ lạt Pháp nướng mới mỗi sáng.", "croissant.svg",
+            AddBakery(catBakery, "Bánh Sừng Bò Bơ Pháp (Croissant)", "Vỏ bánh ngàn lớp giòn rụm thơm nức bơ lạt Pháp nướng mới mỗi sáng.", "banh-sung-bo-bo-phap.jpg",
                 35000, 65000, "#D97706", true),
-            AddBakery(catBakery, "Tiramisu Cà Phê Ý Thủ Công", "Lớp kem phô mai Mascarpone béo nhẹ xen cốt bánh thấm đẫm rượu Rum & Espresso.", "tiramisu.svg",
+            AddBakery(catBakery, "Tiramisu Cà Phê Ý Thủ Công", "Lớp kem phô mai Mascarpone béo nhẹ xen cốt bánh thấm đẫm rượu Rum & Espresso.", "tiramisu-ca-phe-y.jpg",
                 45000, 85000, "#5D4037", true),
-            AddBakery(catBakery, "Chanh Dây Phô Mai (Cheesecake)", "Đế bánh quy bơ giòn cùng phô mai mịn mượt phủ sốt chanh dây chua thanh.", "cheesecake.svg",
+            AddBakery(catBakery, "Chanh Dây Phô Mai (Cheesecake)", "Đế bánh quy bơ giòn cùng phô mai mịn mượt phủ sốt chanh dây chua thanh.", "cheesecake-chanh-day.jpg",
                 45000, 85000, "#FBBF24", false),
-            AddBakery(catBakery, "Bánh Mì Que Pate Cột Đèn", "Bánh mì que nướng giòn nóng hổi nhân pate gan béo bùi và sốt bơ cay nhẹ.", "banh-mi-que.svg",
+            AddBakery(catBakery, "Bánh Mì Que Pate Cột Đèn", "Bánh mì que nướng giòn nóng hổi nhân pate gan béo bùi và sốt bơ cay nhẹ.", "banh-mi-que-pate.jpg",
                 25000, 45000, "#EA580C", false)
         };
 
@@ -716,6 +717,61 @@ public static class DbInitializer
         }
 
         return user;
+    }
+
+    private static async Task SyncSeedProductMediaAsync(AppDbContext db)
+    {
+        var imageMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/images/seed/ca-phe-den.svg"] = "/images/products/ca-phe-den-da-moc.jpg",
+            ["/images/seed/ca-phe-sua.svg"] = "/images/products/ca-phe-sua-da-sai-gon.jpg",
+            ["/images/seed/bac-xiu.svg"] = "/images/products/bac-xiu-cot-dua.jpg",
+            ["/images/seed/espresso.svg"] = "/images/products/espresso-cau-dat.jpg",
+            ["/images/seed/latte.svg"] = "/images/products/caramel-latte.jpg",
+            ["/images/seed/cold-brew.svg"] = "/images/products/cold-brew-cam-sa.jpg",
+            ["/images/seed/tra-dao-cam-sa.svg"] = "/images/products/tra-dao-cam-sa.jpg",
+            ["/images/seed/tra-vai-hoa-hong.svg"] = "/images/products/tra-vai-hoa-hong.jpg",
+            ["/images/seed/tra-sen-vang.svg"] = "/images/products/tra-o-long-sen-vang.jpg",
+            ["/images/seed/tra-xanh-nhai.svg"] = "/images/products/luc-tra-hoa-nhai.jpg",
+            ["/images/seed/tra-sua-tran-chau.svg"] = "/images/products/tra-sua-tran-chau-duong-den.jpg",
+            ["/images/seed/tra-sua-oolong.svg"] = "/images/products/tra-sua-o-long-rang.jpg",
+            ["/images/seed/matcha-latte.svg"] = "/images/products/matcha-latte-uji.jpg",
+            ["/images/seed/tra-sua-khoai-mon.svg"] = "/images/products/tra-sua-khoai-mon.jpg",
+            ["/images/seed/nuoc-ep-cam.svg"] = "/images/products/nuoc-ep-cam.jpg",
+            ["/images/seed/nuoc-ep-dua-hau.svg"] = "/images/products/nuoc-ep-dua-hau.jpg",
+            ["/images/seed/sinh-to-bo.svg"] = "/images/products/sinh-to-bo-sap-dak-lak.jpg",
+            ["/images/seed/sinh-to-xoai.svg"] = "/images/products/sinh-to-xoai.jpg",
+            ["/images/seed/croissant.svg"] = "/images/products/banh-sung-bo-bo-phap.jpg",
+            ["/images/seed/tiramisu.svg"] = "/images/products/tiramisu-ca-phe-y.jpg",
+            ["/images/seed/cheesecake.svg"] = "/images/products/cheesecake-chanh-day.jpg",
+            ["/images/seed/banh-mi-que.svg"] = "/images/products/banh-mi-que-pate.jpg"
+        };
+
+        var seedProducts = await db.Products
+            .Where(p => p.ImageUrl.StartsWith("/images/seed/") ||
+                        (p.ImageUrl == "/images/products/tra-sua-khoai-mon.jpg" && p.LiquidColorHex == "#9333EA"))
+            .ToListAsync();
+
+        var changed = false;
+        foreach (var p in seedProducts)
+        {
+            if (imageMap.TryGetValue(p.ImageUrl, out var newUrl))
+            {
+                p.ImageUrl = newUrl;
+                changed = true;
+            }
+            if (p.ImageUrl.EndsWith("/tra-sua-khoai-mon.jpg", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(p.LiquidColorHex, "#9333EA", StringComparison.OrdinalIgnoreCase))
+            {
+                p.LiquidColorHex = "#C4A6C9";
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync();
+        }
     }
 }
 

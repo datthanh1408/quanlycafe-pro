@@ -46,3 +46,6 @@ $RECYCLE.BIN/
 *.userosscache
 *.sln.docstates
 
+## Raw high-res source images (optimized Web JPEGs live in Frontend/wwwroot/images/products/)
+quuanlycafe3d/
+
