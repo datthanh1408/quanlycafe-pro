@@ -155,13 +155,14 @@ public class CartCheckoutController : Controller
     }
 
     [HttpGet("/checkout")]
-    [Authorize(Roles = AppRoles.Customer)]
-    public async Task<IActionResult> Checkout(OrderType orderType = OrderType.TakeAway)
+    [AllowAnonymous]
+    public async Task<IActionResult> Checkout(OrderType? orderType = null, int? tableId = null)
     {
         var user = await _userManager.GetUserAsync(User);
-        if (user == null) return Redirect("/login?returnUrl=/checkout");
+        var sessionTableId = tableId ?? HttpContext.Session.GetInt32("TableQr_TableId");
+        var effectiveOrderType = orderType ?? (sessionTableId.HasValue ? OrderType.DineIn : OrderType.DineIn);
 
-        var cart = await _cartService.GetCartSummaryAsync(user.Id, orderType);
+        var cart = await _cartService.GetCartSummaryAsync(user?.Id, effectiveOrderType);
         if (cart.Items.Count == 0)
         {
             TempData["ToastWarning"] = "Giỏ hàng của bạn đang trống.";
@@ -173,6 +174,9 @@ public class CartCheckoutController : Controller
         var tables = await _tableService.GetTablesFor3DAsync();
         foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
 
+        ViewBag.TableQrCode = HttpContext.Session.GetString("TableQr_TableCode");
+        ViewBag.TableQrZone = HttpContext.Session.GetString("TableQr_TableZone");
+
         return View(new CheckoutPageVm
         {
             Cart = cart,
@@ -181,11 +185,12 @@ public class CartCheckoutController : Controller
             Tables3D = tables,
             Form = new CheckoutFormVm
             {
-                CustomerName = user.FullName,
-                Phone = user.Phone ?? "",
-                DeliveryAddress = user.Address,
-                OrderType = orderType,
-                PaymentMethod = methods.FirstOrDefault()?.Code ?? "CASH",
+                CustomerName = user?.FullName ?? (sessionTableId.HasValue ? $"Khách bàn {HttpContext.Session.GetString("TableQr_TableCode")}" : ""),
+                Phone = user?.Phone ?? "",
+                DeliveryAddress = user?.Address,
+                OrderType = effectiveOrderType,
+                TableId = sessionTableId,
+                PaymentMethod = methods.FirstOrDefault(m => m.Code == "QR")?.Code ?? methods.FirstOrDefault()?.Code ?? "CASH",
                 PromoCode = cart.PromoValid ? cart.PromoCode : null,
                 IdempotencyToken = Guid.NewGuid().ToString("N")
             }
@@ -193,18 +198,17 @@ public class CartCheckoutController : Controller
     }
 
     [HttpPost("/checkout")]
-    [Authorize(Roles = AppRoles.Customer)]
+    [AllowAnonymous]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> PlaceOrder([Bind(Prefix = "Form")] CheckoutFormVm form)
     {
         var user = await _userManager.GetUserAsync(User);
-        if (user == null) return Redirect("/login");
 
         // Chống bấm đặt hàng 2 lần liên tiếp (Mục 7.1)
         var lastToken = HttpContext.Session.GetString(SubmittedTokenKey);
         if (!string.IsNullOrWhiteSpace(form.IdempotencyToken) && lastToken == form.IdempotencyToken)
         {
-            return Redirect("/orders");
+            return Redirect("/menu");
         }
 
         var rawItems = _cartService.GetRawItems();
@@ -232,24 +236,37 @@ public class CartCheckoutController : Controller
             return View("Checkout", new CheckoutPageVm
             {
                 Form = form,
-                Cart = await _cartService.GetCartSummaryAsync(user.Id, form.OrderType),
+                Cart = await _cartService.GetCartSummaryAsync(user?.Id, form.OrderType),
                 Store = await _settingService.GetStoreSettingsAsync(),
                 PaymentMethods = activeMethods,
                 Tables3D = tables
             });
         }
 
+        string? resolvedCustomerId = user?.Id;
+        var cleanPhone = form.Phone?.Trim();
+        if (string.IsNullOrWhiteSpace(resolvedCustomerId) && !string.IsNullOrWhiteSpace(cleanPhone))
+        {
+            var matchedUser = await _db.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => !u.IsDeleted && u.IsActive && (u.Phone == cleanPhone || u.PhoneNumber == cleanPhone));
+            if (matchedUser != null)
+            {
+                resolvedCustomerId = matchedUser.Id;
+            }
+        }
+
         var createReq = new CreateOrderRequestDto
         {
-            CustomerId = user.Id,
-            ActorDisplayName = user.FullName,
+            CustomerId = resolvedCustomerId,
+            ActorDisplayName = !string.IsNullOrWhiteSpace(form.CustomerName) ? form.CustomerName.Trim() : (user?.FullName ?? "Khách tại bàn"),
             TableId = form.OrderType == OrderType.DineIn ? form.TableId : null,
             OrderType = form.OrderType,
             Source = OrderSource.Online,
             PaymentMethod = form.PaymentMethod,
             MarkPaidImmediately = false,
-            CustomerName = form.CustomerName,
-            Phone = form.Phone,
+            CustomerName = !string.IsNullOrWhiteSpace(form.CustomerName) ? form.CustomerName.Trim() : "Khách tại bàn",
+            Phone = cleanPhone,
             DeliveryAddress = form.OrderType == OrderType.Delivery ? form.DeliveryAddress : null,
             PromoCode = !string.IsNullOrWhiteSpace(form.PromoCode) ? form.PromoCode : _cartService.GetSavedPromoCode(),
             Note = form.Note,
@@ -274,23 +291,24 @@ public class CartCheckoutController : Controller
         }
 
         HttpContext.Session.SetString(SubmittedTokenKey, form.IdempotencyToken);
+        HttpContext.Session.SetString("LastGuestOrderCode", createdOrder.Code);
         _cartService.Clear();
 
         return RedirectToAction(nameof(Success), new { code = createdOrder.Code });
     }
 
     [HttpGet("/checkout/success/{code}")]
-    [Authorize(Roles = AppRoles.Customer)]
+    [AllowAnonymous]
     public async Task<IActionResult> Success(string code)
     {
-        var userId = CurrentUserId;
         var order = await _db.Orders
             .AsNoTracking()
             .Include(o => o.Table)
-            .FirstOrDefaultAsync(o => o.Code == code && o.CustomerId == userId);
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Code == code);
 
         if (order == null)
-            return Redirect("/orders");
+            return Redirect("/menu");
 
         ViewBag.Store = await _settingService.GetStoreSettingsAsync();
         return View(order);

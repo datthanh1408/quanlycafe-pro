@@ -272,6 +272,37 @@
             if (discountEl) discountEl.textContent = discount > 0 ? `-${fmtVnd(discount)}` : '0 ₫';
             if (totalEl) totalEl.textContent = fmtVnd(total);
             updateCashChange();
+            updateDynamicVietQr(total);
+        }
+
+        async function updateDynamicVietQr(total) {
+            const liveAmtEl = document.getElementById('posLiveQrAmount');
+            const modalAmtEl = document.getElementById('posModalQrAmount');
+            const liveImg = document.getElementById('posLiveVietQrImg');
+            const modalImg = document.getElementById('posModalVietQrImg');
+
+            if (liveAmtEl) liveAmtEl.textContent = fmtVnd(total);
+            if (modalAmtEl) modalAmtEl.textContent = fmtVnd(total);
+
+            const tblOpt = tableSelectEl?.options[tableSelectEl.selectedIndex];
+            const orderRef = (orderTypeEl?.value === '0' && tblOpt?.value) ? `BAN ${tblOpt.text.split(' ')[0]}` : 'POS TAI QUAY';
+
+            try {
+                const res = await fetch(`/api/payment/vietqr?amount=${Math.round(total)}&orderCode=${encodeURIComponent(orderRef)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (liveImg) {
+                        liveImg.onerror = () => { liveImg.src = data.fallbackSvgDataUri; };
+                        liveImg.src = data.qrImageUrl;
+                    }
+                    if (modalImg) {
+                        modalImg.onerror = () => { modalImg.src = data.fallbackSvgDataUri; };
+                        modalImg.src = data.qrImageUrl;
+                    }
+                }
+            } catch (e) {
+                console.warn('VietQR update warning:', e);
+            }
         }
 
         function updateCashChange() {
@@ -374,6 +405,20 @@
             const val = paymentMethodEl.value;
             if (cashCalcWrap) cashCalcWrap.style.display = val === 'CASH' ? 'block' : 'none';
             if (qrPreviewWrap) qrPreviewWrap.style.display = val === 'QR' ? 'block' : 'none';
+            if (val === 'QR') {
+                const { total } = getTotals();
+                updateDynamicVietQr(total);
+            }
+        });
+
+        document.getElementById('posConfirmQrAndSubmitBtn')?.addEventListener('click', () => {
+            if (paymentMethodEl) paymentMethodEl.value = 'QR';
+            if (markPaidCheck) markPaidCheck.checked = true;
+            const qrModalEl = document.getElementById('posVietQrModal');
+            if (qrModalEl && window.bootstrap) {
+                window.bootstrap.Modal.getInstance(qrModalEl)?.hide();
+            }
+            document.getElementById('posSubmitBtn')?.click();
         });
 
         cashGivenEl?.addEventListener('input', updateCashChange);

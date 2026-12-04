@@ -1,5 +1,6 @@
 using CoffeeShop.Data;
 using CoffeeShop.Helpers;
+using CoffeeShop.Hubs;
 using CoffeeShop.Models.Entities;
 using CoffeeShop.Models.Enums;
 using CoffeeShop.Models.ViewModels;
@@ -7,6 +8,7 @@ using CoffeeShop.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoffeeShop.Controllers;
@@ -18,17 +20,20 @@ public class HomeController : Controller
     private readonly ISettingService _settingService;
     private readonly ITableService _tableService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IHubContext<OrderHub> _hub;
 
     public HomeController(
         AppDbContext db,
         ISettingService settingService,
         ITableService tableService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IHubContext<OrderHub> hub)
     {
         _db = db;
         _settingService = settingService;
         _tableService = tableService;
         _userManager = userManager;
+        _hub = hub;
     }
 
     [HttpGet("/")]
@@ -111,14 +116,15 @@ public class HomeController : Controller
     }
 
     [HttpGet("/reservation")]
-    public async Task<IActionResult> Reservation()
+    public async Task<IActionResult> Reservation(string? lookupPhone = null, int? resId = null)
     {
-        var tables = await _tableService.GetTablesFor3DAsync();
+        var defaultLocal = FormatHelper.VnNow().AddHours(1);
+        defaultLocal = new DateTime(defaultLocal.Year, defaultLocal.Month, defaultLocal.Day, defaultLocal.Hour, 0, 0);
+        var defaultUtc = DateTime.SpecifyKind(defaultLocal.AddHours(-7), DateTimeKind.Utc);
+
+        var tables = await _tableService.GetTablesFor3DAsync(null, defaultUtc);
         foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
         ViewBag.Tables3D = tables;
-
-        var defaultLocal = FormatHelper.VnNow().AddHours(2);
-        defaultLocal = new DateTime(defaultLocal.Year, defaultLocal.Month, defaultLocal.Day, defaultLocal.Hour, 0, 0);
 
         var vm = new ReservationCreateVm
         {
@@ -133,7 +139,32 @@ public class HomeController : Controller
             {
                 vm.CustomerName = user.FullName;
                 vm.Phone = user.Phone ?? "";
+                if (string.IsNullOrWhiteSpace(lookupPhone))
+                    lookupPhone = user.Phone;
             }
+        }
+
+        if (string.IsNullOrWhiteSpace(lookupPhone))
+        {
+            lookupPhone = HttpContext.Session.GetString("LastReservationPhone");
+        }
+        resId ??= HttpContext.Session.GetInt32("LastReservationId");
+
+        if (!string.IsNullOrWhiteSpace(lookupPhone) || resId.HasValue)
+        {
+            var cleanLookup = lookupPhone?.Trim();
+            var myReservations = await _db.TableReservations
+                .AsNoTracking()
+                .Include(r => r.Table)
+                .Where(r => (!string.IsNullOrWhiteSpace(cleanLookup) && r.Phone == cleanLookup) ||
+                            (resId.HasValue && r.Id == resId.Value))
+                .OrderByDescending(r => r.ReservedAt)
+                .Take(5)
+                .ToListAsync();
+
+            ViewBag.MyReservations = myReservations;
+            ViewBag.LookupPhone = cleanLookup;
+            ViewBag.HighlightResId = resId;
         }
 
         return View(vm);
@@ -143,7 +174,8 @@ public class HomeController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reservation(ReservationCreateVm model)
     {
-        var tables = await _tableService.GetTablesFor3DAsync();
+        var reservedUtc = DateTime.SpecifyKind(model.ReservedAtLocal.AddHours(-7), DateTimeKind.Utc);
+        var tables = await _tableService.GetTablesFor3DAsync(null, reservedUtc);
         foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
         ViewBag.Tables3D = tables;
 
@@ -157,29 +189,54 @@ public class HomeController : Controller
             return View(model);
         }
 
-        // Chuyển giờ địa phương VN sang UTC
-        var reservedUtc = DateTime.SpecifyKind(model.ReservedAtLocal.AddHours(-7), DateTimeKind.Utc);
-        if (reservedUtc < DateTime.UtcNow.AddMinutes(15))
+        if (reservedUtc < DateTime.UtcNow.AddMinutes(10))
         {
-            ModelState.AddModelError(nameof(model.ReservedAtLocal), "Vui lòng đặt bàn trước ít nhất 15 phút so với hiện tại.");
+            ModelState.AddModelError(nameof(model.ReservedAtLocal), "Vui lòng chọn thời gian đến từ 10 phút tới trở đi.");
             return View(model);
         }
 
-        _db.TableReservations.Add(new TableReservation
+        if (model.PartySize > table.Capacity + 2)
+        {
+            ModelState.AddModelError(nameof(model.PartySize), $"Bàn {table.Code} có sức chứa chuẩn {table.Capacity} khách (tối đa ghép thêm 2 ghế). Với đoàn {model.PartySize} khách, vui lòng chọn bàn lớn hơn.");
+            return View(model);
+        }
+
+        var (hasConflict, conflictMsg) = await _tableService.CheckReservationConflictAsync(table.Id, reservedUtc);
+        if (hasConflict)
+        {
+            ModelState.AddModelError(nameof(model.TableId), conflictMsg ?? "Bàn này đã có lịch đặt trong khung giờ bạn chọn.");
+            return View(model);
+        }
+
+        var newRes = new TableReservation
         {
             TableId = table.Id,
             CustomerName = FormatHelper.SanitizeNote(model.CustomerName, 120),
             Phone = model.Phone.Trim(),
             PartySize = model.PartySize,
             ReservedAt = reservedUtc,
-            Status = ReservationStatus.Pending,
+            Status = ReservationStatus.Confirmed, // Tự động xác nhận giữ chỗ trên sơ đồ thực tế nếu khung giờ hợp lệ
             Note = FormatHelper.SanitizeNote(model.Note, 200),
             CreatedAt = DateTime.UtcNow
-        });
+        };
 
+        _db.TableReservations.Add(newRes);
         await _db.SaveChangesAsync();
 
-        TempData["ToastSuccess"] = $"Đã gửi yêu cầu đặt bàn {table.Code} lúc {model.ReservedAtLocal:dd/MM/yyyy HH:mm}. Nhân viên sẽ xác nhận sớm nhất!";
-        return RedirectToAction(nameof(Reservation));
+        HttpContext.Session.SetInt32("LastReservationId", newRes.Id);
+        HttpContext.Session.SetString("LastReservationPhone", newRes.Phone);
+
+        await _hub.Clients.All.SendAsync("TableStatusChanged", new
+        {
+            tableId = table.Id,
+            reservationCreated = true,
+            reservationCode = $"RES-{newRes.Id:D4}",
+            customerName = newRes.CustomerName,
+            tableCode = table.Code,
+            reservedAt = model.ReservedAtLocal.ToString("HH:mm dd/MM")
+        });
+
+        TempData["ToastSuccess"] = $"Đặt bàn thành công! Mã vé: RES-{newRes.Id:D4} • Bàn {table.Code} ({table.Zone}) lúc {model.ReservedAtLocal:HH:mm dd/MM/yyyy}.";
+        return RedirectToAction(nameof(Reservation), new { resId = newRes.Id, lookupPhone = newRes.Phone });
     }
 }

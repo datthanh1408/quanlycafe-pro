@@ -227,6 +227,84 @@ public class CoreBusinessRulesTests : IDisposable
         Assert.Equal(60m, stockUnchanged.StockQty);
     }
 
+    [Fact]
+    public void VietQrService_GeneratesDynamicNapasUrl_WithExactAmountAndOrderCode()
+    {
+        var vietQrService = new VietQrService();
+        var store = new StoreSettingsDto
+        {
+            BankName = "VCB - Vietcombank",
+            BankAccountNumber = "0071000888999",
+            BankAccountHolder = "DAT MOC COFFEE"
+        };
+
+        var payload = vietQrService.GenerateOrderQr(store, 85000m, "CF-261109-0015");
+
+        Assert.Equal("VCB", payload.BankCode);
+        Assert.Equal("0071000888999", payload.AccountNumber);
+        Assert.Equal(85000m, payload.Amount);
+        Assert.Equal("TT CF-261109-0015", payload.TransferContent);
+        Assert.Contains("https://img.vietqr.io/image/VCB-0071000888999-compact2.png", payload.QrImageUrl);
+        Assert.Contains("amount=85000", payload.QrImageUrl);
+        Assert.StartsWith("data:image/svg+xml;base64,", payload.FallbackSvgDataUri);
+    }
+
+    [Fact]
+    public void VietQrService_DefaultsToVietinBank_VoVanThanhDat_WhenSettingsAreDefault()
+    {
+        var vietQrService = new VietQrService();
+        var store = new StoreSettingsDto(); // default settings
+
+        var payload = vietQrService.GenerateOrderQr(store, 65000m, "CF-261109-0099");
+
+        Assert.Equal("ICB", payload.BankCode);
+        Assert.Equal("104878263950", payload.AccountNumber);
+        Assert.Equal("VO VAN THANH DAT", payload.AccountHolder);
+        Assert.Equal("/images/vietinbank-qr.jpg", payload.StaticShopQrUrl);
+        Assert.Contains("ICB-104878263950-compact2.png", payload.QrImageUrl);
+        Assert.Contains("amount=65000", payload.QrImageUrl);
+        Assert.Contains("VO%20VAN%20THANH%20DAT", payload.QrImageUrl);
+        Assert.Contains("TT%20CF-261109-0099", payload.QrImageUrl);
+    }
+
+    [Fact]
+    public async Task TableService_ReflectsReservationByTimeSlot_AndDetectsOverlappingBookingConflicts()
+    {
+        var tableService = new TableService(_db, _settingService, new FakeHubContext());
+        var targetTimeUtc = DateTime.UtcNow.AddHours(5);
+
+        // Trước khi đặt: Bàn 1 ở khung giờ +5h phải đang Trống (Available)
+        var beforeBooking = await tableService.GetTablesFor3DAsync(null, targetTimeUtc);
+        Assert.Single(beforeBooking);
+        Assert.Equal(TableStatus.Available, beforeBooking[0].Status);
+
+        // Tạo lịch đặt bàn lúc +5h
+        _db.TableReservations.Add(new TableReservation
+        {
+            TableId = 1,
+            CustomerName = "Anh Minh",
+            Phone = "0912345678",
+            PartySize = 4,
+            ReservedAt = targetTimeUtc,
+            Status = ReservationStatus.Confirmed
+        });
+        await _db.SaveChangesAsync();
+
+        // Khi xem sơ đồ 3D tại khung giờ +5h: Bàn 1 phải hiển thị là Reserved (Đã đặt trước)
+        var atBookedSlot = await tableService.GetTablesFor3DAsync(null, targetTimeUtc);
+        Assert.Equal(TableStatus.Reserved, atBookedSlot[0].Status);
+        Assert.Contains("Anh Minh", atBookedSlot[0].UpcomingReservationInfo);
+
+        // Khi xem sơ đồ 3D vào ngày hôm sau (+29h): Bàn 1 vẫn hiển thị Trống (Available)
+        var nextDaySlot = await tableService.GetTablesFor3DAsync(null, targetTimeUtc.AddHours(24));
+        Assert.Equal(TableStatus.Available, nextDaySlot[0].Status);
+
+        // Kiểm tra chặn đặt trùng bàn trong cửa sổ giữ bàn (+30 phút so với lịch đã đặt)
+        var (hasConflict, conflictMsg) = await tableService.CheckReservationConflictAsync(1, targetTimeUtc.AddMinutes(30));
+        Assert.True(hasConflict);
+        Assert.NotNull(conflictMsg);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -30,20 +30,45 @@ public class StoreSettingsDto
     public string SecondaryColor { get; set; } = "#F6EFE7";
     public string AccentColor { get; set; } = "#C8782A";
     public string LogoUrl { get; set; } = "";
-    public string BankName { get; set; } = "";
-    public string BankAccountNumber { get; set; } = "";
-    public string BankAccountHolder { get; set; } = "";
-    public string QrImageUrl { get; set; } = "";
+    public string BankName { get; set; } = "VietinBank - CN HUE - PGD HUONG TRA";
+    public string BankAccountNumber { get; set; } = "104878263950";
+    public string BankAccountHolder { get; set; } = "VO VAN THANH DAT";
+    public string QrImageUrl { get; set; } = "/images/vietinbank-qr.jpg";
     public decimal ShippingFee { get; set; } = 15000;
     public decimal FreeShippingThreshold { get; set; } = 150000;
     public int LoyaltyEarnPerVnd { get; set; } = 10000;
     public int LoyaltyRedeemValueVnd { get; set; } = 100;
-    public int ReservationHoldMinutes { get; set; } = 30;
+    public int ReservationHoldMinutes { get; set; } = 90;
 
     public bool IsQrConfigured =>
-        !string.IsNullOrWhiteSpace(BankName) &&
-        !string.IsNullOrWhiteSpace(BankAccountHolder) &&
-        !string.IsNullOrWhiteSpace(QrImageUrl);
+        !string.IsNullOrWhiteSpace(BankAccountNumber) &&
+        !string.IsNullOrWhiteSpace(BankAccountHolder);
+
+    public string GetBankShortCode()
+    {
+        if (string.IsNullOrWhiteSpace(BankName)) return "ICB";
+        var u = BankName.Trim().ToUpperInvariant();
+        if (u.Contains("ICB") || u.Contains("VIETINBANK") || u.Contains("CTG")) return "ICB";
+        if (u.Contains("VCB") || u.Contains("VIETCOMBANK")) return "VCB";
+        if (u.Contains("TCB") || u.Contains("TECHCOMBANK")) return "TCB";
+        if (u.Contains("BIDV")) return "BIDV";
+        if (u.Contains("ACB")) return "ACB";
+        if (u.Contains("VPB") || u.Contains("VPBANK")) return "VPB";
+        if (u.Contains("TPB") || u.Contains("TPBANK")) return "TPB";
+        if (u.Contains("STB") || u.Contains("SACOMBANK")) return "STB";
+        if (u.Contains("MB")) return "MB";
+        return "ICB";
+    }
+
+    public string GetDynamicVietQrUrl(decimal amount, string orderCode)
+    {
+        var bankCode = GetBankShortCode();
+        var accNo = string.IsNullOrWhiteSpace(BankAccountNumber) ? "104878263950" : BankAccountNumber.Trim();
+        var holder = string.IsNullOrWhiteSpace(BankAccountHolder) ? "VO VAN THANH DAT" : BankAccountHolder.Trim().ToUpperInvariant();
+        var cleanAmt = (long)Math.Max(0, Math.Round(amount, 0));
+        var content = string.IsNullOrWhiteSpace(orderCode) ? "DATMOC CAFE" : $"TT {orderCode.Trim()}";
+        return $"https://img.vietqr.io/image/{bankCode}-{accNo}-compact2.png?amount={cleanAmt}&addInfo={Uri.EscapeDataString(content)}&accountName={Uri.EscapeDataString(holder)}";
+    }
 }
 
 public class CartItemSessionDto

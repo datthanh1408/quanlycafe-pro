@@ -56,6 +56,19 @@
                 </div>
             </div>
 
+            <!-- Thanh lọc trạng thái bàn theo khung giờ đặt trước -->
+            <div class="bg-cream px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-coffee"></i>
+                    <span>Khung giờ hiển thị:</span>
+                    <input type="datetime-local" id="staffTimeFilterInput" class="form-control form-control-sm" style="width: auto;" />
+                    <button type="button" id="btnResetRealtimeNow" class="btn btn-xs btn-coffee py-1 px-2 small">
+                        Hiện tại (Live)
+                    </button>
+                </div>
+                <span class="text-muted" id="staffTimeFilterHint">Đang đồng bộ thời gian thực tại quán</span>
+            </div>
+
             <div class="card-body p-2">
                 <!-- Khung 3D Three.js -->
                 <div id="wrapFloor3D" class="position-relative">
@@ -177,6 +190,12 @@
                     </span>
                 </a>
 
+                <!-- Nút Xem & In Mã QR Gọi món tại bàn -->
+                <button type="button" id="opShowTableQrBtn" class="btn btn-outline-coffee fw-semibold staff-touch-btn w-100"
+                        data-bs-toggle="modal" data-bs-target="#tableQrModal">
+                    <i class="bi bi-qr-code me-2"></i>Mã QR Gọi món tại bàn (<span id="opQrBtnCode">@(selectedTable?.Code ?? "---")</span>)
+                </button>
+
                 <hr class="my-1" />
 
                 <!-- 1. Đổi trạng thái bàn trực tiếp -->
@@ -241,6 +260,39 @@
     </div>
 </div>
 
+<!-- Modal hiển thị & in Mã QR Gọi món tại bàn -->
+<div class="modal fade" id="tableQrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header bg-coffee text-white">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-qr-code-scan me-2"></i>Mã QR Gọi Món Tại Bàn <span id="qrModalTableCode"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <div class="p-3 border rounded-4 d-inline-block bg-white shadow-sm mb-3">
+                    <div class="fw-bold text-coffee mb-1">ĐẠT MỘC COFFEE</div>
+                    <img id="qrModalImg" src="" alt="Table QR" class="img-fluid rounded" style="width: 220px; height: 220px;" />
+                    <div class="fw-bold fs-5 mt-2" id="qrModalZoneLabel"></div>
+                    <div class="small text-muted">Quét camera điện thoại để xem menu &amp; gọi món tại bàn</div>
+                </div>
+                <div class="small text-muted mb-3">
+                    Đường dẫn trực tiếp: <a id="qrModalDirectLink" href="#" target="_blank" class="fw-bold text-coffee"></a>
+                </div>
+                <div class="d-flex gap-2 justify-content-center">
+                    <a id="qrModalSimulateScanBtn" href="#" target="_blank" class="btn btn-success fw-semibold px-4">
+                        <i class="bi bi-phone me-1"></i>Mở thử giao diện Khách quét QR
+                    </a>
+                    <button type="button" class="btn btn-outline-coffee px-3" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i>In tem QR
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script type="module">
         import { initFloorPlan3D } from '/js/three-floorplan.js';
@@ -291,7 +343,30 @@
             } else {
                 resBox.style.display = 'none';
             }
+
+            const qrBtnCode = document.getElementById('opQrBtnCode');
+            if (qrBtnCode) qrBtnCode.textContent = tbl.code;
         }
+
+        // Tải thông tin QR Bàn khi bấm mở Modal
+        document.getElementById('tableQrModal')?.addEventListener('show.bs.modal', async () => {
+            const currId = parseInt(document.getElementById('formStatusTableId')?.value || '0', 10);
+            if (!currId) return;
+            try {
+                const res = await fetch(`/api/tables/qr-info?tableId=${currId}`);
+                if (!res.ok) return;
+                const info = await res.json();
+                document.getElementById('qrModalTableCode').textContent = info.tableCode;
+                document.getElementById('qrModalZoneLabel').textContent = `BÀN ${info.tableCode} (${info.zone})`;
+                const img = document.getElementById('qrModalImg');
+                img.onerror = () => { img.src = info.fallbackSvgDataUri; };
+                img.src = info.qrImageUrl;
+                const link = document.getElementById('qrModalDirectLink');
+                link.href = info.orderUrl;
+                link.textContent = info.orderUrl;
+                document.getElementById('qrModalSimulateScanBtn').href = `/qr/${encodeURIComponent(info.tableCode)}`;
+            } catch { }
+        });
 
         const floorCtrl = initFloorPlan3D({
             containerId: 'staffFloor3D',
@@ -351,10 +426,15 @@
             });
         });
 
-        // Đồng bộ SignalR thời gian thực khi có đơn mới hoặc bàn đổi trạng thái
+        // Đồng bộ SignalR thời gian thực hoặc theo khung giờ đang lọc
+        const timeFilterInput = document.getElementById('staffTimeFilterInput');
+        const timeFilterHint = document.getElementById('staffTimeFilterHint');
+
         async function refreshFloorFromApi() {
             try {
-                const res = await fetch('/api/tables/3d');
+                const atLocal = timeFilterInput?.value || '';
+                const url = atLocal ? `/api/tables/3d?atLocal=${encodeURIComponent(atLocal)}` : '/api/tables/3d';
+                const res = await fetch(url);
                 if (!res.ok) return;
                 const latest = await res.json();
                 tablesData = latest;
@@ -369,6 +449,21 @@
                 if (currTbl) updateOperationPanel(currTbl);
             } catch { }
         }
+
+        timeFilterInput?.addEventListener('change', () => {
+            if (timeFilterHint) {
+                timeFilterHint.textContent = timeFilterInput.value
+                    ? `Đang xem lịch đặt tại khung giờ: ${timeFilterInput.value.replace('T', ' ')}`
+                    : 'Đang đồng bộ thời gian thực tại quán';
+            }
+            refreshFloorFromApi();
+        });
+
+        document.getElementById('btnResetRealtimeNow')?.addEventListener('click', () => {
+            if (timeFilterInput) timeFilterInput.value = '';
+            if (timeFilterHint) timeFilterHint.textContent = 'Đang đồng bộ thời gian thực tại quán';
+            refreshFloorFromApi();
+        });
 
         window.DatMocRealtime?.onTableChanged(() => refreshFloorFromApi());
         window.DatMocRealtime?.onOrderChanged(() => refreshFloorFromApi());

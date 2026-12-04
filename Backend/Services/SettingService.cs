@@ -58,15 +58,15 @@ public class SettingService : ISettingService
             SecondaryColor = Get("SecondaryColor", "#F6EFE7"),
             AccentColor = Get("AccentColor", "#C8782A"),
             LogoUrl = GetRaw("LogoUrl"),
-            BankName = GetRaw("BankName"),
-            BankAccountNumber = GetRaw("BankAccountNumber"),
-            BankAccountHolder = GetRaw("BankAccountHolder"),
-            QrImageUrl = GetRaw("QrImageUrl"),
+            BankName = Get("BankName", "VietinBank - CN HUE - PGD HUONG TRA"),
+            BankAccountNumber = Get("BankAccountNumber", "104878263950"),
+            BankAccountHolder = Get("BankAccountHolder", "VO VAN THANH DAT"),
+            QrImageUrl = Get("QrImageUrl", "/images/vietinbank-qr.jpg"),
             ShippingFee = GetDec("ShippingFee", 15000m),
             FreeShippingThreshold = GetDec("FreeShippingThreshold", 150000m),
             LoyaltyEarnPerVnd = GetInt("LoyaltyEarnPerVnd", 10000),
             LoyaltyRedeemValueVnd = GetInt("LoyaltyRedeemValueVnd", 100),
-            ReservationHoldMinutes = GetInt("ReservationHoldMinutes", 30)
+            ReservationHoldMinutes = GetInt("ReservationHoldMinutes", 90)
         };
 
         _cache.Set(CacheKey, dto, TimeSpan.FromMinutes(10));

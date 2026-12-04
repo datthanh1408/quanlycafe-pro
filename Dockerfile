@@ -8,6 +8,7 @@ RUN dotnet publish "CoffeeShop.csproj" -c Release -o /app/publish /p:UseAppHost=
 
 # Stage 2: Runtime Container
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .
 COPY --from=build /src/Frontend ./Frontend

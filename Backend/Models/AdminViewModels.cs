@@ -506,7 +506,24 @@ public class SettingsFormModel
     public string BankAccountHolder { get; set; } = string.Empty;
 
     public string ExistingQrImageUrl { get; set; } = string.Empty;
+    public string QrImageUrl => ExistingQrImageUrl;
     public IFormFile? QrImageFile { get; set; }
+
+    public string GetBankShortCode()
+    {
+        if (string.IsNullOrWhiteSpace(BankName)) return "ICB";
+        var u = BankName.Trim().ToUpperInvariant();
+        if (u.Contains("ICB") || u.Contains("VIETINBANK") || u.Contains("CTG")) return "ICB";
+        if (u.Contains("VCB") || u.Contains("VIETCOMBANK")) return "VCB";
+        if (u.Contains("TCB") || u.Contains("TECHCOMBANK")) return "TCB";
+        if (u.Contains("BIDV")) return "BIDV";
+        if (u.Contains("ACB")) return "ACB";
+        if (u.Contains("VPB") || u.Contains("VPBANK")) return "VPB";
+        if (u.Contains("TPB") || u.Contains("TPBANK")) return "TPB";
+        if (u.Contains("STB") || u.Contains("SACOMBANK")) return "STB";
+        if (u.Contains("MB")) return "MB";
+        return "ICB";
+    }
 
     // Tab 5: Giao hàng, Tích điểm, Đặt bàn
     [Range(0, 500000)]

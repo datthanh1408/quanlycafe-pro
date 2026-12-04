@@ -1,8 +1,10 @@
 @using CoffeeShop.Areas.Staff.Models
 @model StaffOrderReceiptVm
+@inject CoffeeShop.Services.IVietQrService VietQrService
 @{
     var o = Model.Order;
     var s = Model.StoreSettings;
+    var qrPayload = VietQrService.GenerateOrderQr(s, o.Total, o.Code);
     ViewData["Title"] = $"Hóa đơn {o.Code}";
 }
 
@@ -195,13 +197,18 @@
         <strong>@o.PaymentStatus.GetDisplayName()</strong>
     </div>
 
-    @if (string.Equals(o.PaymentMethod, "QR", StringComparison.OrdinalIgnoreCase) && s.IsQrConfigured && o.PaymentStatus == PaymentStatus.Unpaid)
+    @if (o.PaymentStatus == PaymentStatus.Unpaid || string.Equals(o.PaymentMethod, "QR", StringComparison.OrdinalIgnoreCase))
     {
         <div class="text-center mt-3 pt-2 border-top">
-            <div class="small fw-semibold mb-1">Quét mã QR để thanh toán</div>
-            <img src="@s.QrImageUrl" alt="QR Thanh toán" style="max-width: 165px;" class="img-fluid rounded border p-1" />
-            <div class="small mt-1">@s.BankName – @s.BankAccountNumber</div>
-            <div class="small text-muted">@s.BankAccountHolder</div>
+            <div class="small fw-bold mb-1">QUÉT MÃ VIETQR THANH TOÁN</div>
+            <img src="@qrPayload.QrImageUrl"
+                 onerror="this.onerror=null; this.src='@qrPayload.FallbackSvgDataUri';"
+                 alt="VietQR @o.Code"
+                 style="max-width: 175px;"
+                 class="img-fluid rounded border bg-white p-1" />
+            <div class="small fw-semibold mt-1">@qrPayload.BankName</div>
+            <div class="small">STK: <strong>@qrPayload.AccountNumber</strong> (@qrPayload.AccountHolder)</div>
+            <div class="small">Số tiền: <strong>@FormatHelper.Vnd(o.Total)</strong> • ND: <strong>@qrPayload.TransferContent</strong></div>
         </div>
     }
 

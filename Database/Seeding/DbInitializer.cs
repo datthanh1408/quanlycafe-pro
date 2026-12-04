@@ -56,15 +56,15 @@ public static class DbInitializer
                 ["PrimaryColor"] = "#6F4E37",
                 ["SecondaryColor"] = "#F6EFE7",
                 ["AccentColor"] = "#C8782A",
-                ["BankName"] = "",
-                ["BankAccountNumber"] = "",
-                ["BankAccountHolder"] = "",
-                ["QrImageUrl"] = "",
-                ["ShippingFee"] = "15000",
-                ["FreeShippingThreshold"] = "150000",
+                ["BankName"] = "VietinBank - CN HUE - PGD HUONG TRA",
+                ["BankAccountNumber"] = "104878263950",
+                ["BankAccountHolder"] = "VO VAN THANH DAT",
+                ["QrImageUrl"] = "/images/vietinbank-qr.jpg",
+                ["ShippingFee"] = "0",
+                ["FreeShippingThreshold"] = "0",
                 ["LoyaltyEarnPerVnd"] = "10000",
                 ["LoyaltyRedeemValueVnd"] = "100",
-                ["ReservationHoldMinutes"] = "30"
+                ["ReservationHoldMinutes"] = "90"
             };
 
             foreach (var kv in defaultSettings)
@@ -72,6 +72,33 @@ public static class DbInitializer
                 db.SystemSettings.Add(new SystemSetting { Key = kv.Key, Value = kv.Value, UpdatedAt = DateTime.UtcNow });
             }
             await db.SaveChangesAsync();
+        }
+        else
+        {
+            // Tự động nâng cấp tài khoản ngân hàng mặc định sang VietinBank nếu DB đã được seed trước đó
+            var bankAccSetting = await db.SystemSettings.FirstOrDefaultAsync(s => s.Key == "BankAccountNumber");
+            if (bankAccSetting == null || bankAccSetting.Value == "0988776655" || string.IsNullOrWhiteSpace(bankAccSetting.Value))
+            {
+                void Upsert(string key, string val)
+                {
+                    var s = db.SystemSettings.FirstOrDefault(x => x.Key == key);
+                    if (s == null)
+                    {
+                        db.SystemSettings.Add(new SystemSetting { Key = key, Value = val, UpdatedAt = DateTime.UtcNow });
+                    }
+                    else
+                    {
+                        s.Value = val;
+                        s.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+
+                Upsert("BankName", "VietinBank - CN HUE - PGD HUONG TRA");
+                Upsert("BankAccountNumber", "104878263950");
+                Upsert("BankAccountHolder", "VO VAN THANH DAT");
+                Upsert("QrImageUrl", "/images/vietinbank-qr.jpg");
+                await db.SaveChangesAsync();
+            }
         }
 
         if (!await db.PaymentMethods.AnyAsync())
