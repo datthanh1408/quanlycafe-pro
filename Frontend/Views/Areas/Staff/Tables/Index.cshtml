@@ -28,11 +28,22 @@
         <span class="badge rounded-pill px-3 py-2" style="background:#3B82F6;">
             <i class="bi bi-calendar-event me-1"></i>Đã đặt trước: <strong id="countReserved">@Model.ReservedCount</strong>
         </span>
-        <a href="/staff/reservations" class="btn btn-outline-coffee staff-touch-btn btn-sm">
-            <i class="bi bi-calendar-check me-1"></i>Lịch đặt bàn
-        </a>
     </div>
 </div>
+
+<!-- Tab điều hướng thống nhất giữa Sơ đồ Bàn 3D và Lịch đặt bàn -->
+<ul class="nav nav-pills gap-2 mb-3">
+    <li class="nav-item">
+        <a class="nav-link active bg-coffee" href="/staff/tables">
+            <i class="bi bi-box-fill me-1"></i>Sơ đồ Bàn 3D
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link bg-white text-coffee border" href="/staff/reservations">
+            <i class="bi bi-calendar-check me-1"></i>Lịch đặt bàn trước
+        </a>
+    </li>
+</ul>
 
 <div class="row g-3">
     <!-- Cột trái: Không gian Sơ đồ bàn 3D + Lưới 2D dự phòng -->

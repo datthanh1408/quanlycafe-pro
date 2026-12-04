@@ -95,41 +95,56 @@
                 <!-- Banner thông báo khi chọn bàn đang có đơn mở (gọi thêm món) -->
                 <div id="posOpenTableBanner" class="alert alert-warning py-2 px-3 small mb-0" style="display: none;"></div>
 
-                <!-- Tên & SĐT khách (tự động tích điểm nếu khớp khách thành viên) -->
-                <div class="row g-2">
-                    <div class="col-6">
-                        <input type="text" id="posCustomerName" value="@Model.PrefillCustomerName"
-                               class="form-control form-control-sm" placeholder="Tên khách (Tùy chọn)" />
+                <!-- Nút mở nhanh thông tin phụ (Khách hàng, Mã KM, Ghi chú) để cột phải POS không phải cuộn dọc -->
+                @{
+                    bool hasPrefillCustomer = !string.IsNullOrWhiteSpace(Model.PrefillCustomerName) || !string.IsNullOrWhiteSpace(Model.PrefillPhone);
+                }
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-bs-toggle="collapse" data-bs-target="#posCustomerCollapse" aria-expanded="@(hasPrefillCustomer ? "true" : "false")">
+                        <i class="bi bi-person me-1"></i>Khách / SĐT
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-bs-toggle="collapse" data-bs-target="#posPromoCollapse" aria-expanded="false">
+                        <i class="bi bi-ticket-perforated me-1"></i>Mã KM
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-bs-toggle="collapse" data-bs-target="#posNoteCollapse" aria-expanded="false">
+                        <i class="bi bi-sticky me-1"></i>Ghi chú
+                    </button>
+                </div>
+
+                <!-- Tên & SĐT khách (thu gọn mặc định trừ khi có prefill) -->
+                <div class="collapse @(hasPrefillCustomer ? "show" : "")" id="posCustomerCollapse">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <input type="text" id="posCustomerName" value="@Model.PrefillCustomerName"
+                                   class="form-control form-control-sm" placeholder="Tên khách (Tùy chọn)" />
+                        </div>
+                        <div class="col-6">
+                            <input type="tel" id="posCustomerPhone" value="@Model.PrefillPhone"
+                                   class="form-control form-control-sm" placeholder="SĐT tích điểm" />
+                        </div>
                     </div>
-                    <div class="col-6">
-                        <input type="tel" id="posCustomerPhone" value="@Model.PrefillPhone"
-                               class="form-control form-control-sm" placeholder="SĐT tích điểm" />
+                </div>
+
+                <!-- Mã khuyến mãi (Staff trọn gói có toàn quyền áp mã) -->
+                <div class="collapse" id="posPromoCollapse">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-cream"><i class="bi bi-ticket-perforated-fill text-coffee"></i></span>
+                        <input type="text" id="posPromoInput" class="form-control text-uppercase" placeholder="Mã giảm giá (VD: WELCOME10)" />
+                        <button type="button" id="posApplyPromoBtn" class="btn btn-outline-coffee fw-semibold">Áp mã</button>
                     </div>
+                    <div id="posPromoMessage"></div>
+                </div>
+
+                <!-- Ghi chú đơn -->
+                <div class="collapse" id="posNoteCollapse">
+                    <input type="text" id="posOrderNote" class="form-control form-control-sm"
+                           placeholder="Ghi chú đơn hàng (VD: Mang ra cùng lúc, ít ngọt...)" />
                 </div>
 
                 <!-- Danh sách món đã chọn -->
                 <div id="posCartList" class="border rounded-3 px-2 py-1 bg-white"
-                     style="min-height: 190px; max-height: 270px; overflow-y: auto;">
+                     style="min-height: 170px; max-height: 240px; overflow-y: auto;">
                 </div>
-
-                <!-- Mã khuyến mãi (Chỉ hiển thị thao tác khi có quyền Staff.ApplyPromotion hoặc Admin) -->
-                @if (Model.CanApplyPromotion)
-                {
-                    <div>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-cream"><i class="bi bi-ticket-perforated-fill text-coffee"></i></span>
-                            <input type="text" id="posPromoInput" class="form-control text-uppercase" placeholder="Mã giảm giá (VD: WELCOME10)" />
-                            <button type="button" id="posApplyPromoBtn" class="btn btn-outline-coffee fw-semibold">Áp mã</button>
-                        </div>
-                        <div id="posPromoMessage"></div>
-                    </div>
-                }
-                else
-                {
-                    <div class="small text-muted bg-light rounded-2 px-2 py-1">
-                        <i class="bi bi-lock-fill me-1"></i>Tài khoản hiện tại không có quyền áp mã giảm giá tại POS.
-                    </div>
-                }
 
                 <!-- Tổng kết tiền -->
                 <div class="p-2 rounded-3 bg-cream">
@@ -214,9 +229,6 @@
                         <i class="bi bi-arrows-fullscreen me-1"></i>Phóng to QR cho khách quét
                     </button>
                 </div>
-
-                <input type="text" id="posOrderNote" class="form-control form-control-sm"
-                       placeholder="Ghi chú đơn hàng (VD: Mang ra cùng lúc, ít ngọt...)" />
 
                 <button type="button" id="posSubmitBtn" class="btn btn-accent text-white fw-bold staff-touch-btn w-100 fs-6 mt-1">
                     <i class="bi bi-check2-circle me-1"></i>XÁC NHẬN &amp; IN HÓA ĐƠN

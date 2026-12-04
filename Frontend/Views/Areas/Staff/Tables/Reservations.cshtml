@@ -21,11 +21,22 @@
         <span class="badge bg-primary px-3 py-2">
             Đã xác nhận hôm nay: <strong>@Model.ConfirmedTodayCount</strong>
         </span>
-        <a href="/staff/tables" class="btn btn-outline-coffee staff-touch-btn btn-sm">
-            <i class="bi bi-box-fill me-1"></i>Xem sơ đồ bàn 3D
-        </a>
     </div>
 </div>
+
+<!-- Tab điều hướng thống nhất giữa Sơ đồ Bàn 3D và Lịch đặt bàn -->
+<ul class="nav nav-pills gap-2 mb-3">
+    <li class="nav-item">
+        <a class="nav-link bg-white text-coffee border" href="/staff/tables">
+            <i class="bi bi-box-fill me-1"></i>Sơ đồ Bàn 3D
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link active bg-coffee" href="/staff/reservations">
+            <i class="bi bi-calendar-check me-1"></i>Lịch đặt bàn trước
+        </a>
+    </li>
+</ul>
 
 <!-- Bộ lọc nhanh -->
 <div class="card card-coffee mb-3">

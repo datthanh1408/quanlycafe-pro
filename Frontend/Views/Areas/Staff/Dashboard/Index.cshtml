@@ -44,24 +44,10 @@
             <i class="bi bi-box-fill"></i>
             <span>Sơ đồ Bàn 3D</span>
         </a>
-        @if (Model.ActiveShift == null)
-        {
-            <button type="button" class="btn btn-success staff-touch-btn px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#openShiftModal">
-                <i class="bi bi-play-circle-fill"></i>
-                <span>Mở ca làm việc</span>
-            </button>
-        }
-        else
-        {
-            <button type="button" class="btn btn-outline-danger bg-white staff-touch-btn px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#closeShiftModal">
-                <i class="bi bi-stop-circle-fill"></i>
-                <span>Đóng ca / Kết két</span>
-            </button>
-        }
     </div>
 </div>
 
-<!-- Thẻ Trạng thái Ca trực (Mở ca / Đóng ca P1) -->
+<!-- Thẻ Trạng thái Ca trực (Mở ca / Đóng ca) -->
 <div class="stat-card mb-3 border-start border-4" style="border-left-color: @(Model.ActiveShift != null ? "#10B981" : "#6F4E37") !important;">
     @if (Model.ActiveShift != null)
     {
@@ -78,13 +64,19 @@
                 <div class="small text-muted">Tiền mặt đầu ca</div>
                 <div class="fw-bold fs-6">@FormatHelper.Vnd(Model.ActiveShift.OpeningCash)</div>
             </div>
-            <div class="col-6 col-md-3">
-                <div class="small text-muted">Thu tiền mặt trong ca</div>
+            <div class="col-6 col-md-2">
+                <div class="small text-muted">Thu tiền mặt</div>
                 <div class="fw-bold fs-6 text-success">+@FormatHelper.Vnd(Model.LiveCashCollected)</div>
             </div>
-            <div class="col-md-3 text-md-end">
-                <div class="small text-muted">Tiền mặt dự kiến trong két</div>
+            <div class="col-6 col-md-2">
+                <div class="small text-muted">Dự kiến trong két</div>
                 <div class="fw-bold fs-5 text-coffee">@FormatHelper.Vnd(Model.LiveExpectedCash)</div>
+            </div>
+            <div class="col-6 col-md-2 text-md-end">
+                <button type="button" class="btn btn-outline-danger bg-white staff-touch-btn w-100" data-bs-toggle="modal" data-bs-target="#closeShiftModal">
+                    <i class="bi bi-stop-circle-fill"></i>
+                    <span>Đóng ca</span>
+                </button>
             </div>
         </div>
     }
@@ -121,9 +113,9 @@
     }
 </div>
 
-<!-- 5 Thẻ chỉ số vận hành ca (KPIs) -->
+<!-- 4 Thẻ chỉ số vận hành ca (KPIs đồng đều) -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg">
+    <div class="col-6 col-lg-3">
         <div class="stat-card h-100">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="text-muted small fw-semibold">Tổng đơn trong ca</span>
@@ -136,37 +128,22 @@
         </div>
     </div>
 
-    <div class="col-6 col-lg">
+    <div class="col-6 col-lg-3">
         <a href="/staff/orders?status=Pending" class="text-decoration-none text-dark d-block h-100">
             <div class="stat-card h-100 border-warning">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold">Đơn chờ xác nhận</span>
+                    <span class="text-muted small fw-semibold">Chờ pha / Đang pha</span>
                     <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:38px;height:38px;background:#F59E0B;">
-                        <i class="bi bi-hourglass-split"></i>
-                    </span>
-                </div>
-                <div class="fs-3 fw-bold" style="color:#D97706;">@Model.PendingOrdersCount</div>
-                <div class="small text-muted">Nhấn để xác nhận ngay &rarr;</div>
-            </div>
-        </a>
-    </div>
-
-    <div class="col-6 col-lg">
-        <a href="/staff/orders" class="text-decoration-none text-dark d-block h-100">
-            <div class="stat-card h-100">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold">Đơn đang xử lý</span>
-                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:38px;height:38px;background:#8B5CF6;">
                         <i class="bi bi-cup-hot-fill"></i>
                     </span>
                 </div>
-                <div class="fs-3 fw-bold" style="color:#7C3AED;">@Model.ProcessingOrdersCount</div>
-                <div class="small text-muted">Đã xác nhận / Pha chế / Giao</div>
+                <div class="fs-3 fw-bold" style="color:#D97706;">@(Model.PendingOrdersCount + Model.ProcessingOrdersCount)</div>
+                <div class="small text-muted">@Model.PendingOrdersCount chờ • @Model.ProcessingOrdersCount đang làm &rarr;</div>
             </div>
         </a>
     </div>
 
-    <div class="col-6 col-lg">
+    <div class="col-6 col-lg-3">
         <a href="/staff/orders?status=Completed" class="text-decoration-none text-dark d-block h-100">
             <div class="stat-card h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
@@ -181,38 +158,25 @@
         </a>
     </div>
 
-    <div class="col-12 col-lg">
-        @if (Model.CanViewRevenue)
-        {
-            <div class="stat-card h-100 bg-cream border-0">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-coffee small fw-bold">Doanh thu ca</span>
-                    <span class="rounded-3 bg-coffee text-white d-inline-flex align-items-center justify-content-center" style="width:38px;height:38px;">
-                        <i class="bi bi-cash-stack"></i>
-                    </span>
-                </div>
-                <div class="fs-4 fw-bold text-coffee">@FormatHelper.Vnd(Model.ShiftRevenue ?? 0m)</div>
-                <div class="small text-muted">Tính đơn Hoàn thành &amp; Đã thu tiền</div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card h-100 bg-cream border-0">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-coffee small fw-bold">Doanh thu ca</span>
+                <span class="rounded-3 bg-coffee text-white d-inline-flex align-items-center justify-content-center" style="width:38px;height:38px;">
+                    <i class="bi bi-cash-stack"></i>
+                </span>
             </div>
-        }
-        else
-        {
-            <div class="stat-card h-100 bg-light text-muted d-flex flex-column justify-content-center">
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <i class="bi bi-lock-fill fs-5 text-secondary"></i>
-                    <span class="small fw-semibold">Doanh thu ca</span>
-                </div>
-                <div class="small">Chưa được cấp quyền xem doanh thu ca</div>
-            </div>
-        }
+            <div class="fs-4 fw-bold text-coffee">@FormatHelper.Vnd(Model.ShiftRevenue ?? 0m)</div>
+            <div class="small text-muted">Đơn Hoàn thành &amp; Đã thu</div>
+        </div>
     </div>
 </div>
 
-<!-- Bảng 10 đơn hàng mới nhất -->
+<!-- Bảng 5 đơn hàng mới nhất -->
 <div class="stat-card">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-            <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history text-coffee me-2"></i>10 Đơn hàng gần nhất</h2>
+            <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history text-coffee me-2"></i>5 Đơn hàng gần nhất</h2>
             <small class="text-muted">Tự động cập nhật thời gian thực qua SignalR khi có đơn mới</small>
         </div>
         <a href="/staff/orders" class="btn btn-outline-coffee staff-touch-btn px-3">
@@ -246,7 +210,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var o in Model.LatestOrders)
+                    @foreach (var o in Model.LatestOrders.Take(5))
                     {
                         <tr>
                             <td class="fw-bold">
