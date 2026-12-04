@@ -84,38 +84,44 @@
             }
         </div>
 
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <details>
-                <summary class="btn btn-outline-secondary">
+        @{
+            var canVoidRefund = o.Status == OrderStatus.Completed && o.PaymentStatus != PaymentStatus.Refunded;
+            var hasAdminAdjustments = Model.RollbackStatus.HasValue || !isTerminal || canVoidRefund;
+        }
+        @if (hasAdminAdjustments)
+        {
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                     <i class="bi bi-sliders me-1"></i>Điều chỉnh đơn
-                </summary>
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-            <!-- 3. Admin Lùi 1 bước (Rollback kèm lý do bắt buộc) -->
-            @if (Model.RollbackStatus.HasValue)
-            {
-                <button type="button" class="btn btn-outline-warning text-dark fw-semibold" data-bs-toggle="modal" data-bs-target="#rollbackModal">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Lùi về: @Model.RollbackStatus.Value.GetDisplayName()
                 </button>
-            }
-
-            <!-- 4. Hủy đơn hàng (mọi trạng thái chưa Hoàn thành / chưa Hủy) -->
-            @if (!isTerminal)
-            {
-                <button type="button" class="btn btn-outline-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#cancelOrderModal">
-                    <i class="bi bi-x-octagon me-1"></i>Hủy đơn hàng
-                </button>
-            }
-
-            <!-- 5. Hoàn tiền / Void cho đơn đã Hoàn thành -->
-            @if (o.Status == OrderStatus.Completed && o.PaymentStatus != PaymentStatus.Refunded)
-            {
-                <button type="button" class="btn btn-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#voidRefundModal">
-                    <i class="bi bi-arrow-return-left me-1"></i>Hoàn tiền / Void đơn Hoàn thành
-                </button>
-            }
-                </div>
-            </details>
-        </div>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                    @if (Model.RollbackStatus.HasValue)
+                    {
+                        <li>
+                            <button type="button" class="dropdown-item text-warning-emphasis fw-semibold" data-bs-toggle="modal" data-bs-target="#rollbackModal">
+                                <i class="bi bi-arrow-counterclockwise me-2"></i>Lùi về: @Model.RollbackStatus.Value.GetDisplayName()
+                            </button>
+                        </li>
+                    }
+                    @if (!isTerminal)
+                    {
+                        <li>
+                            <button type="button" class="dropdown-item text-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#cancelOrderModal">
+                                <i class="bi bi-x-octagon me-2"></i>Hủy đơn hàng
+                            </button>
+                        </li>
+                    }
+                    @if (canVoidRefund)
+                    {
+                        <li>
+                            <button type="button" class="dropdown-item text-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#voidRefundModal">
+                                <i class="bi bi-arrow-return-left me-2"></i>Hoàn tiền / Void đơn Hoàn thành
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
     </div>
 </div>
 

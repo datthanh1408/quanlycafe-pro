@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using CoffeeShop.Data;
 using CoffeeShop.Hubs;
 using CoffeeShop.Models.Entities;
@@ -303,6 +304,121 @@ public class CoreBusinessRulesTests : IDisposable
         var (hasConflict, conflictMsg) = await tableService.CheckReservationConflictAsync(1, targetTimeUtc.AddMinutes(30));
         Assert.True(hasConflict);
         Assert.NotNull(conflictMsg);
+    }
+
+    [Fact]
+    public async Task ReportService_ExportOrdersExcelAsync_AppliesAllFiltersConsistently()
+    {
+        var staffA = new ApplicationUser { Id = "staff-a", UserName = "staffa@local", FullName = "Nhân viên A", IsActive = true };
+        var staffB = new ApplicationUser { Id = "staff-b", UserName = "staffb@local", FullName = "Nhân viên B", IsActive = true };
+        _db.Users.AddRange(staffA, staffB);
+
+        var t1 = new DateTime(2026, 11, 10, 4, 0, 0, DateTimeKind.Utc);
+        var t2 = new DateTime(2026, 11, 15, 4, 0, 0, DateTimeKind.Utc);
+
+        _db.Orders.AddRange(
+            new Order
+            {
+                Code = "CF-MATCH-01",
+                CustomerName = "Nguyễn Lan",
+                Phone = "0901111222",
+                OrderType = OrderType.TakeAway,
+                Source = OrderSource.POS,
+                Status = OrderStatus.Completed,
+                PaymentMethod = "CASH",
+                PaymentStatus = PaymentStatus.Paid,
+                StaffId = staffA.Id,
+                Subtotal = 45000,
+                Total = 45000,
+                CreatedAt = t1,
+                UpdatedAt = t1
+            },
+            new Order
+            {
+                Code = "CF-WRONG-STAFF",
+                CustomerName = "Nguyễn Lan",
+                Phone = "0901111222",
+                OrderType = OrderType.TakeAway,
+                Source = OrderSource.POS,
+                Status = OrderStatus.Completed,
+                PaymentMethod = "CASH",
+                PaymentStatus = PaymentStatus.Paid,
+                StaffId = staffB.Id,
+                Subtotal = 45000,
+                Total = 45000,
+                CreatedAt = t1,
+                UpdatedAt = t1
+            },
+            new Order
+            {
+                Code = "CF-WRONG-TYPE",
+                CustomerName = "Nguyễn Lan",
+                Phone = "0901111222",
+                OrderType = OrderType.DineIn,
+                Source = OrderSource.POS,
+                Status = OrderStatus.Completed,
+                PaymentMethod = "CASH",
+                PaymentStatus = PaymentStatus.Paid,
+                StaffId = staffA.Id,
+                Subtotal = 45000,
+                Total = 45000,
+                CreatedAt = t1,
+                UpdatedAt = t1
+            },
+            new Order
+            {
+                Code = "CF-WRONG-PAY",
+                CustomerName = "Nguyễn Lan",
+                Phone = "0901111222",
+                OrderType = OrderType.TakeAway,
+                Source = OrderSource.POS,
+                Status = OrderStatus.Completed,
+                PaymentMethod = "CASH",
+                PaymentStatus = PaymentStatus.Unpaid,
+                StaffId = staffA.Id,
+                Subtotal = 45000,
+                Total = 45000,
+                CreatedAt = t1,
+                UpdatedAt = t1
+            },
+            new Order
+            {
+                Code = "CF-WRONG-DATE",
+                CustomerName = "Nguyễn Lan",
+                Phone = "0901111222",
+                OrderType = OrderType.TakeAway,
+                Source = OrderSource.POS,
+                Status = OrderStatus.Completed,
+                PaymentMethod = "CASH",
+                PaymentStatus = PaymentStatus.Paid,
+                StaffId = staffA.Id,
+                Subtotal = 45000,
+                Total = 45000,
+                CreatedAt = t2,
+                UpdatedAt = t2
+            });
+        await _db.SaveChangesAsync();
+
+        var reportService = new ReportService(_db, null!);
+        var bytes = await reportService.ExportOrdersExcelAsync(
+            fromUtc: t1.AddHours(-1),
+            toUtc: t1.AddHours(1),
+            status: OrderStatus.Completed,
+            search: "0901111222",
+            paymentStatus: PaymentStatus.Paid,
+            orderType: OrderType.TakeAway,
+            staffId: staffA.Id);
+
+        using var ms = new MemoryStream(bytes);
+        using var wb = new XLWorkbook(ms);
+        var ws = wb.Worksheet(1);
+        var orderCodes = ws.RowsUsed()
+            .Select(r => r.Cell(1).GetString())
+            .Where(v => v.StartsWith("CF-", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Single(orderCodes);
+        Assert.Equal("CF-MATCH-01", orderCodes[0]);
     }
 
     public void Dispose()

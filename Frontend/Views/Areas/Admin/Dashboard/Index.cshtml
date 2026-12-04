@@ -128,59 +128,57 @@
 
 </div>
 <!-- ML.NET AI Forecasting Card: Dự báo Doanh thu 7 ngày tới -->
-<details class="mb-3">
-    <summary class="btn btn-outline-coffee mb-2">
-        <i class="bi bi-cpu-fill me-1"></i>Dự báo doanh thu 7 ngày (ML.NET)
+<details id="mlForecastDetails" class="card border-0 shadow-sm mb-4">
+    <summary class="card-header bg-white border-0 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="cursor: pointer; list-style: none;">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-cream text-coffee border">
+                <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET SSA
+            </span>
+            <span class="fw-bold text-dark">Dự báo Doanh thu 7 ngày tới</span>
+            <small class="text-muted d-none d-sm-inline">(Nhấn để mở biểu đồ &amp; huấn luyện lại)</small>
+        </div>
+        <span class="btn btn-sm btn-outline-coffee">Mở / Thu gọn</span>
     </summary>
-<div class="app-card p-3 p-md-4 mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge bg-cream text-coffee border" id="mlAlgoBadge">
+    <div class="card-body border-top pt-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+            <div>
+                <span class="badge bg-cream text-coffee border mb-1" id="mlAlgoBadge">
                     <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET SSA
                 </span>
-                <h6 class="fw-bold mb-0">Dự báo Doanh thu 7 ngày tới</h6>
+                <div><small class="text-muted" id="mlMetaInfo">Đang tải dự báo từ mô hình Machine Learning...</small></div>
             </div>
-            <small class="text-muted" id="mlMetaInfo">Đang tải dự báo từ mô hình Machine Learning...</small>
+            <button type="button" id="btnMlRetrain" class="btn btn-sm btn-coffee">
+                <i class="bi bi-arrow-repeat me-1"></i>Huấn luyện lại
+            </button>
         </div>
-        <button type="button" id="btnMlRetrain" class="btn btn-sm btn-coffee">
-            <i class="bi bi-arrow-repeat me-1"></i>Huấn luyện lại
-        </button>
-    </div>
 
-    <div class="row g-2 mb-3">
-        <div class="col-12 col-md-4">
-            <div class="p-2 px-3 rounded-3 bg-cream">
-                <span class="small text-muted d-block">Tổng doanh thu dự báo (7 ngày)</span>
-                <strong class="fs-5 text-coffee" id="mlTotal7d">---</strong>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-md-4">
+                <div class="p-2 px-3 rounded-3 bg-cream">
+                    <span class="small text-muted d-block">Tổng doanh thu dự báo (7 ngày)</span>
+                    <strong class="fs-5 text-coffee" id="mlTotal7d">---</strong>
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="p-2 px-3 rounded-3 bg-light border">
+                    <span class="small text-muted d-block">Trung bình dự kiến / ngày</span>
+                    <strong class="fs-6 text-dark" id="mlAvgDaily">---</strong>
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="p-2 px-3 rounded-3 bg-light border">
+                    <span class="small text-muted d-block">Chuỗi dữ liệu huấn luyện</span>
+                    <strong class="fs-6 text-dark" id="mlTrainDays">---</strong>
+                </div>
             </div>
         </div>
-        <div class="col-6 col-md-4">
-            <div class="p-2 px-3 rounded-3 bg-light border">
-                <span class="small text-muted d-block">Trung bình dự kiến / ngày</span>
-                <strong class="fs-6 text-dark" id="mlAvgDaily">---</strong>
-            </div>
-        </div>
-        <div class="col-6 col-md-4">
-            <div class="p-2 px-3 rounded-3 bg-light border">
-                <span class="small text-muted d-block">Chuỗi dữ liệu huấn luyện</span>
-                <strong class="fs-6 text-dark" id="mlTrainDays">---</strong>
-            </div>
-        </div>
-    </div>
 
-    <div style="position: relative; height: 290px;">
-        <canvas id="mlForecastChart"></canvas>
+        <div style="position: relative; height: 290px;">
+            <canvas id="mlForecastChart"></canvas>
+        </div>
+        <div id="mlRetrainStatus" class="small text-muted mt-2"></div>
     </div>
-    <div id="mlRetrainStatus" class="small text-muted mt-2"></div>
-</div>
-
 </details>
-<div class="mb-2">
-    <a class="btn btn-outline-coffee" href="/admin/reports">
-        <i class="bi bi-bar-chart-line me-1"></i>Xem báo cáo chi tiết
-    </a>
-</div>
 @section Scripts {
     <script>
         (function () {
@@ -253,7 +251,7 @@
                 });
             }
 
-            // 2. Biểu đồ Sản phẩm bán chạy (Horizontal Bar)
+            // 2. Biểu đồ Dự báo Doanh thu 7 ngày tới từ ML.NET SSA RESTful API
             let mlChartInstance = null;
             const mlCanvas = document.getElementById('mlForecastChart');
             const btnRetrain = document.getElementById('btnMlRetrain');
@@ -388,8 +386,14 @@
                 }
             });
 
-            document.querySelector("details:has(#mlForecastChart)").addEventListener("toggle", event => {
-                if (event.target.open && !mlChartInstance) loadMlForecast();
+            const mlDetails = document.getElementById('mlForecastDetails');
+            mlDetails?.addEventListener('toggle', () => {
+                if (!mlDetails.open) return;
+                if (!mlChartInstance) {
+                    loadMlForecast();
+                } else {
+                    requestAnimationFrame(() => mlChartInstance?.resize());
+                }
             });
         })();
     </script>

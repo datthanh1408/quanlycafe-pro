@@ -2,7 +2,7 @@
 @model InventoryAdminViewModel
 @{
     ViewData["Title"] = "Quản lý Kho Nguyên liệu";
-    var lowCount = Model.Ingredients.Count(i => i.StockQty <= i.MinThreshold);
+    var lowCount = Model.AllIngredientsDropdown.Count(i => i.IsActive && i.StockQty <= i.MinThreshold);
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -189,8 +189,11 @@
                 <label class="form-label small fw-semibold mb-1">Đến ngày</label>
                 <input type="date" name="toDate" class="form-control form-control-sm" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" />
             </div>
-            <div class="col-6 col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-sm btn-outline-coffee flex-grow-1" style="min-height: 32px;">Lọc lịch sử</button>
+            <div class="col-6 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-coffee flex-grow-1" style="min-height: 32px;">Lọc</button>
+                <a href="/admin/inventory?history=1" class="btn btn-sm btn-light border" style="min-height: 32px;" title="Đặt lại bộ lọc lịch sử">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
             </div>
         </form>
     </div>

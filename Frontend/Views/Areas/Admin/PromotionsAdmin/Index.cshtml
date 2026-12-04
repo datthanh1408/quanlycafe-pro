@@ -34,84 +34,76 @@
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="Id" value="@Model.Form.Id" />
 
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Mã Voucher (In hoa, A-Z, 0-9, -) <span class="text-danger">*</span></label>
-                        <input type="text" name="Code" class="form-control text-uppercase fw-bold font-monospace"
-                               value="@Model.Form.Code" required maxlength="40" pattern="[A-Za-z0-9\-]+"
-                               placeholder="VD: DATMOC-20" />
-                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Mã Voucher (A-Z, 0-9, -) <span class="text-danger">*</span></label>
+                            <input type="text" name="Code" class="form-control form-control-sm text-uppercase fw-bold font-monospace"
+                                   value="@Model.Form.Code" required maxlength="40" pattern="[A-Za-z0-9\-]+"
+                                   placeholder="VD: DATMOC-20" />
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold small mb-1">Tên chương trình <span class="text-danger">*</span></label>
+                            <input type="text" name="Name" class="form-control form-control-sm" value="@Model.Form.Name" required maxlength="150" placeholder="VD: Ưu đãi khai trương giảm 20%" />
+                        </div>
 
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Tên chương trình <span class="text-danger">*</span></label>
-                        <input type="text" name="Name" class="form-control" value="@Model.Form.Name" required maxlength="150" placeholder="VD: Ưu đãi khai trương giảm 20%" />
-                    </div>
-
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label fw-semibold">Hình thức giảm</label>
-                            <select name="Type" id="promoTypeSelect" class="form-select">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold small mb-1">Hình thức giảm</label>
+                            <select name="Type" id="promoTypeSelect" class="form-select form-select-sm">
                                 <option value="Percentage" selected="@(Model.Form.Type == PromotionType.Percentage)">Phần trăm (%)</option>
                                 <option value="FixedAmount" selected="@(Model.Form.Type == PromotionType.FixedAmount)">Số tiền (₫)</option>
                             </select>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label fw-semibold" id="promoValueLabel">Giá trị giảm <span class="text-danger">*</span></label>
-                            <input type="number" name="Value" id="promoValueInput" class="form-control fw-bold"
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold small mb-1" id="promoValueLabel">Giá trị giảm <span class="text-danger">*</span></label>
+                            <input type="number" name="Value" id="promoValueInput" class="form-control form-control-sm fw-bold"
                                    value="@Model.Form.Value.ToString("0")" min="1" required />
                         </div>
-                    </div>
-
-                    <div class="row g-2 mb-3">
-                        <div class="col-6" id="maxDiscountWrap">
-                            <label class="form-label fw-semibold small">Giảm tối đa (₫)</label>
+                        <div class="col-6 col-md-3" id="maxDiscountWrap">
+                            <label class="form-label fw-semibold small mb-1">Giảm tối đa (₫)</label>
                             <input type="number" name="MaxDiscount" class="form-control form-control-sm"
                                    value="@(Model.Form.MaxDiscount?.ToString("0"))" min="0" step="1000" placeholder="Không giới hạn" />
                         </div>
-                        <div class="col-6">
-                            <label class="form-label fw-semibold small">Đơn tối thiểu (₫)</label>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold small mb-1">Đơn tối thiểu (₫)</label>
                             <input type="number" name="MinOrderValue" class="form-control form-control-sm"
                                    value="@Model.Form.MinOrderValue.ToString("0")" min="0" step="1000" />
                         </div>
-                    </div>
 
-                    <div class="row g-2 mb-3">
-                        <div class="col-12">
-                            <label class="form-label fw-semibold small">Bắt đầu áp dụng (Giờ VN) <span class="text-danger">*</span></label>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Bắt đầu (Giờ VN) <span class="text-danger">*</span></label>
                             <input type="datetime-local" name="StartAt" class="form-control form-control-sm"
                                    value="@Model.Form.StartAt.ToString("yyyy-MM-ddTHH:mm")" required />
                         </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold small">Kết thúc hiệu lực (Giờ VN) <span class="text-danger">*</span></label>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Kết thúc (Giờ VN) <span class="text-danger">*</span></label>
                             <input type="datetime-local" name="EndAt" class="form-control form-control-sm"
                                    value="@Model.Form.EndAt.ToString("yyyy-MM-ddTHH:mm")" required />
                         </div>
-                    </div>
-
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label fw-semibold small">Tổng lượt tối đa</label>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label fw-semibold small mb-1">Tổng lượt</label>
                             <input type="number" name="UsageLimit" class="form-control form-control-sm" value="@Model.Form.UsageLimit" min="1" required />
                         </div>
-                        <div class="col-6">
-                            <label class="form-label fw-semibold small">Lượt / mỗi khách</label>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label fw-semibold small mb-1">Lượt / khách</label>
                             <input type="number" name="PerUserLimit" class="form-control form-control-sm" value="@Model.Form.PerUserLimit" min="1" required />
                         </div>
-                    </div>
 
-                    <div class="form-check form-switch mb-4">
-                        <input class="form-check-input" type="checkbox" role="switch" id="promoActiveSwitch" name="IsActive" value="true" checked="@Model.Form.IsActive" />
-                        <input type="hidden" name="IsActive" value="false" />
-                        <label class="form-check-label fw-semibold" for="promoActiveSwitch">Kích hoạt áp dụng</label>
-                    </div>
-
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-coffee">
-                            <i class="bi bi-check2-circle me-1"></i>@(isEditing ? "Lưu cập nhật Mã" : "Tạo Mã Khuyến mãi")
-                        </button>
-                        @if (isEditing)
-                        {
-                            <a href="/admin/promotions" class="btn btn-light border">Hủy chỉnh sửa</a>
-                        }
+                        <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="promoActiveSwitch" name="IsActive" value="true" checked="@Model.Form.IsActive" />
+                                <input type="hidden" name="IsActive" value="false" />
+                                <label class="form-check-label fw-semibold small" for="promoActiveSwitch">Kích hoạt áp dụng</label>
+                            </div>
+                            <div class="d-flex gap-2">
+                                @if (isEditing)
+                                {
+                                    <a href="/admin/promotions" class="btn btn-sm btn-light border">Hủy chỉnh sửa</a>
+                                }
+                                <button type="submit" class="btn btn-sm btn-coffee px-3">
+                                    <i class="bi bi-check2-circle me-1"></i>@(isEditing ? "Lưu cập nhật Mã" : "Tạo Mã Khuyến mãi")
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </form>
             </div>

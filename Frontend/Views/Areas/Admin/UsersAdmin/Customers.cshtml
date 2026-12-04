@@ -5,7 +5,14 @@
     var currentUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
-<nav class="nav nav-tabs mb-3" aria-label="Tài khoản"><a class="nav-link " href="/admin/employees">Nhân viên</a><a class="nav-link active" href="/admin/customers">Khách hàng</a></nav>
+<ul class="nav nav-pills gap-2 mb-3" aria-label="Tài khoản">
+    <li class="nav-item">
+        <a class="nav-link bg-white text-coffee border" href="/admin/employees"><i class="bi bi-person-badge-fill me-1"></i>Nhân viên</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link active bg-coffee" href="/admin/customers"><i class="bi bi-people-fill me-1"></i>Khách hàng</a>
+    </li>
+</ul>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
         <h4 class="fw-bold mb-1 text-coffee"><i class="bi bi-people-fill me-2"></i>Danh sách Khách hàng Thành viên</h4>
@@ -102,16 +109,25 @@
                                     <a href="/admin/customers/detail/@c.Id" class="btn btn-sm btn-outline-coffee" style="min-height: 34px;">
                                         <i class="bi bi-clock-history me-1"></i>Lịch sử đơn
                                     </a>
-                                    <details><summary class="btn btn-sm btn-light">Tài khoản</summary><form method="post" action="/admin/customers/toggle-lock" class="d-inline"
-                                          onsubmit="return confirm('Xác nhận @(c.IsActive ? "khóa" : "mở khóa") tài khoản khách hàng &quot;@c.FullName&quot;?');">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="userId" value="@c.Id" />
-                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                        <button type="submit" class="btn btn-sm btn-light border @(c.IsActive ? "text-danger" : "text-success")"
-                                                title="@(c.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản")">
-                                            <i class="bi @(c.IsActive ? "bi-lock-fill" : "bi-unlock-fill")"></i>
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                            Tài khoản
                                         </button>
-                                    </form></details>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                            <li>
+                                                <form method="post" action="/admin/customers/toggle-lock" class="m-0"
+                                                      onsubmit="return confirm('Xác nhận @(c.IsActive ? "khóa" : "mở khóa") tài khoản khách hàng &quot;@c.FullName&quot;?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="userId" value="@c.Id" />
+                                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                    <button type="submit" class="dropdown-item @(c.IsActive ? "text-danger" : "text-success")"
+                                                            title="@(c.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản")">
+                                                        <i class="bi @(c.IsActive ? "bi-lock-fill" : "bi-unlock-fill") me-2"></i>@(c.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản")
+                                                    </button>
+                                                </form>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                             </td>
                         </tr>

@@ -262,7 +262,8 @@
         const initialTables = @Html.Raw(tables3dJson);
         const csrfToken = '@antiToken';
 
-        document.getElementById("tableLayoutEditor").addEventListener("toggle", () => window.dispatchEvent(new Event("resize")));
+        const tableEditor = document.getElementById('tableLayoutEditor');
+        const dragSwitch = document.getElementById('toggleDrag3DSwitch');
         let floor3d;
         function openEditor() {
             floor3d ??= initFloorPlan3D({
@@ -330,12 +331,14 @@
         });
 
         // Tắt lưới kéo-thả lúc đầu cho tới khi Admin gạt Switch
+            floor3d?.setDragMode(Boolean(dragSwitch?.checked));
         }
-        document.getElementById("tableLayoutEditor").addEventListener("toggle", event => {
-            if (event.target.open) openEditor();
+        tableEditor?.addEventListener('toggle', () => {
+            if (!tableEditor.open) return;
+            openEditor();
+            requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         });
 
-        const dragSwitch = document.getElementById('toggleDrag3DSwitch');
         dragSwitch?.addEventListener('change', function () {
             floor3d?.setDragMode(this.checked);
             if (this.checked) {
