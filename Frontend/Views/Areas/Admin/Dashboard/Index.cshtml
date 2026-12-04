@@ -30,6 +30,9 @@
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="/swagger" target="_blank" class="btn btn-sm btn-outline-coffee bg-white">
+            <i class="bi bi-braces me-1"></i>Swagger API
+        </a>
         <div class="btn-group" role="group" aria-label="Bộ lọc nhanh thời gian">
             <a href="/admin/dashboard?range=today" class="btn btn-sm @(Model.Range == "today" ? "btn-coffee" : "btn-outline-secondary bg-white")">Hôm nay</a>
             <a href="/admin/dashboard?range=7d" class="btn btn-sm @(Model.Range == "7d" ? "btn-coffee" : "btn-outline-secondary bg-white")">7 ngày</a>
@@ -201,6 +204,50 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- ML.NET AI Forecasting Card: Dự báo Doanh thu 7 ngày tới -->
+<div class="app-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-cream text-coffee border" id="mlAlgoBadge">
+                    <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET SSA
+                </span>
+                <h6 class="fw-bold mb-0">Dự báo Doanh thu 7 ngày tới</h6>
+            </div>
+            <small class="text-muted" id="mlMetaInfo">Đang tải dự báo từ mô hình Machine Learning...</small>
+        </div>
+        <button type="button" id="btnMlRetrain" class="btn btn-sm btn-coffee">
+            <i class="bi bi-arrow-repeat me-1"></i>Huấn luyện lại
+        </button>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-12 col-md-4">
+            <div class="p-2 px-3 rounded-3 bg-cream">
+                <span class="small text-muted d-block">Tổng doanh thu dự báo (7 ngày)</span>
+                <strong class="fs-5 text-coffee" id="mlTotal7d">---</strong>
+            </div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="p-2 px-3 rounded-3 bg-light border">
+                <span class="small text-muted d-block">Trung bình dự kiến / ngày</span>
+                <strong class="fs-6 text-dark" id="mlAvgDaily">---</strong>
+            </div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="p-2 px-3 rounded-3 bg-light border">
+                <span class="small text-muted d-block">Chuỗi dữ liệu huấn luyện</span>
+                <strong class="fs-6 text-dark" id="mlTrainDays">---</strong>
+            </div>
+        </div>
+    </div>
+
+    <div style="position: relative; height: 290px;">
+        <canvas id="mlForecastChart"></canvas>
+    </div>
+    <div id="mlRetrainStatus" class="small text-muted mt-2"></div>
 </div>
 
 <!-- Chart.js Row 2: Sản phẩm bán chạy + Cảnh báo tồn kho thấp -->
@@ -526,6 +573,142 @@
                     }
                 });
             }
+            // 4. Biểu đồ Dự báo Doanh thu 7 ngày tới từ ML.NET SSA RESTful API
+            let mlChartInstance = null;
+            const mlCanvas = document.getElementById('mlForecastChart');
+            const btnRetrain = document.getElementById('btnMlRetrain');
+            const mlStatusEl = document.getElementById('mlRetrainStatus');
+
+            async function loadMlForecast() {
+                if (!mlCanvas) return;
+                try {
+                    const res = await fetch('/api/v1/ml/forecast-revenue?horizon=7', {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+
+                    document.getElementById('mlAlgoBadge').innerHTML =
+                        `<i class="bi bi-cpu-fill me-1"></i>${data.algorithm || 'ML.NET SSA'}`;
+                    document.getElementById('mlMetaInfo').textContent =
+                        `Mốc dữ liệu gần nhất: ${data.lastObservedDate || '-'} • Kèm khoảng tin cậy 95% (Upper/Lower Bound)`;
+                    document.getElementById('mlTotal7d').textContent = vndFmt.format(data.predictedTotal || 0) + ' ₫';
+                    document.getElementById('mlAvgDaily').textContent = vndFmt.format(data.avgDailyForecast || 0) + ' ₫';
+                    document.getElementById('mlTrainDays').textContent = `${data.trainingDays || 0} ngày`;
+
+                    const hist = (data.historical || []).slice(-14);
+                    const fc = data.forecast || [];
+                    const labels = [...hist.map(x => x.label), ...fc.map(x => x.label)];
+                    const actualData = [...hist.map(x => x.actualRevenue), ...fc.map(() => null)];
+
+                    const bridgeVal = hist.length > 0 ? hist[hist.length - 1].actualRevenue : null;
+                    const forecastData = [
+                        ...hist.map((_, idx) => (idx === hist.length - 1 ? bridgeVal : null)),
+                        ...fc.map(x => x.predictedRevenue)
+                    ];
+                    const upperData = [
+                        ...hist.map(() => null),
+                        ...fc.map(x => x.upperBound)
+                    ];
+                    const lowerData = [
+                        ...hist.map(() => null),
+                        ...fc.map(x => x.lowerBound)
+                    ];
+
+                    if (mlChartInstance) mlChartInstance.destroy();
+                    mlChartInstance = new Chart(mlCanvas, {
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [
+                                {
+                                    label: 'Doanh thu thực tế',
+                                    data: actualData,
+                                    borderColor: '#6F4E37',
+                                    backgroundColor: 'rgba(111, 78, 55, 0.12)',
+                                    borderWidth: 2.5,
+                                    pointRadius: 3,
+                                    tension: 0.3,
+                                    fill: true
+                                },
+                                {
+                                    label: 'Dự báo ML.NET (7 ngày tới)',
+                                    data: forecastData,
+                                    borderColor: '#C8782A',
+                                    backgroundColor: 'rgba(200, 120, 42, 0.14)',
+                                    borderDash: [6, 4],
+                                    borderWidth: 2.5,
+                                    pointRadius: 4,
+                                    tension: 0.3
+                                },
+                                {
+                                    label: 'Cận trên (95%)',
+                                    data: upperData,
+                                    borderColor: 'rgba(200, 120, 42, 0.35)',
+                                    borderWidth: 1,
+                                    pointRadius: 0,
+                                    fill: '+1',
+                                    backgroundColor: 'rgba(200, 120, 42, 0.10)',
+                                    tension: 0.3
+                                },
+                                {
+                                    label: 'Cận dưới (95%)',
+                                    data: lowerData,
+                                    borderColor: 'rgba(200, 120, 42, 0.35)',
+                                    borderWidth: 1,
+                                    pointRadius: 0,
+                                    fill: false,
+                                    tension: 0.3
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { position: 'top' },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (ctx) => ctx.parsed.y == null
+                                            ? null
+                                            : `${ctx.dataset.label}: ${vndFmt.format(ctx.parsed.y)} ₫`
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { callback: (val) => vndFmt.format(val) + ' ₫' }
+                                }
+                            }
+                        }
+                    });
+                } catch (err) {
+                    if (mlStatusEl) mlStatusEl.textContent = 'Không thể tải biểu đồ dự báo ML.NET: ' + err.message;
+                }
+            }
+
+            btnRetrain?.addEventListener('click', async () => {
+                btnRetrain.disabled = true;
+                btnRetrain.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang huấn luyện...';
+                try {
+                    const res = await fetch('/api/v1/ml/retrain', { method: 'POST' });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const info = await res.json();
+                    if (mlStatusEl) {
+                        mlStatusEl.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>${info.message}</span> (Phân tích ${info.ordersAnalyzed} đơn hàng, ${info.coPurchasePairs} cặp mua kèm)`;
+                    }
+                    await loadMlForecast();
+                } catch (err) {
+                    if (mlStatusEl) mlStatusEl.textContent = 'Lỗi huấn luyện lại: ' + err.message;
+                } finally {
+                    btnRetrain.disabled = false;
+                    btnRetrain.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Huấn luyện lại';
+                }
+            });
+
+            loadMlForecast();
         })();
     </script>
 }

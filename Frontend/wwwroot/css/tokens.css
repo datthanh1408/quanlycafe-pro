@@ -12,6 +12,7 @@
 
     /* Bề mặt & Văn bản */
     --surface-bg: #FAF6F1;
+    --surface-ops-bg: #F6F7F9;
     --surface-card: #FFFFFF;
     --surface-dark: #231710;
     --text-primary: #1F1610;
@@ -20,10 +21,8 @@
     --border-subtle: #E8DDD1;
 
     /* Màu trạng thái đơn hàng thống nhất ở cả 3 khu vực (Mục 9) */
-    --status-pending: #F59E0B;     /* Chờ xác nhận - Hổ phách */
-    --status-confirmed: #3B82F6;   /* Đã xác nhận - Xanh dương */
+    --status-pending: #F59E0B;     /* Chờ pha chế - Hổ phách */
     --status-brewing: #8B5CF6;     /* Đang pha chế - Tím */
-    --status-ready: #10B981;       /* Sẵn sàng nhận - Xanh lá */
     --status-delivering: #06B6D4;  /* Đang giao - Xanh ngọc */
     --status-completed: #64748B;   /* Hoàn thành - Xám đá */
     --status-cancelled: #EF4444;   /* Đã hủy - Đỏ */

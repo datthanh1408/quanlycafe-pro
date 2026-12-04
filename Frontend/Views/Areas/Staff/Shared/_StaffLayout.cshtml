@@ -4,7 +4,7 @@
     var store = await SettingService.GetStoreSettingsAsync();
     var pendingCount = DbContext.Orders.Count(o => o.Status == OrderStatus.Pending);
     var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
-    bool canToggleProduct = AppPolicies.HasAdminOrClaim(User, StaffPermissions.ToggleProduct);
+    bool isUtilityActive = path.Contains("/staff/reservations") || path.Contains("/staff/customers") || path.Contains("/staff/availability");
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -12,6 +12,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["Title"] ?? "Vận hành ca") – Staff @store.ShopName</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
@@ -36,18 +39,15 @@
                     <span class="rounded-3 bg-coffee d-inline-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
                         <i class="bi bi-cup-hot-fill"></i>
                     </span>
-                    <div>
-                        <span class="d-block lh-1">@store.ShopName</span>
-                        <small class="text-warning fw-normal" style="font-size: 0.72rem;">STAFF POS &amp; 3D FLOOR</small>
-                    </div>
+                    <span class="lh-1">@store.ShopName</span>
                 </a>
 
-                <nav class="d-flex flex-wrap gap-1">
+                <nav class="d-flex flex-wrap align-items-center gap-1">
                     <a href="/staff/dashboard" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/dashboard") ? "btn-coffee" : "btn-outline-light border-0")">
                         <i class="bi bi-grid-1x2-fill"></i> <span>Ca trực</span>
                     </a>
                     <a href="/staff/pos" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/pos") ? "btn-accent text-white" : "btn-outline-light border-0")">
-                        <i class="bi bi-calculator-fill"></i> <span>Bán hàng POS</span>
+                        <i class="bi bi-calculator-fill"></i> <span>POS</span>
                     </a>
                     <a href="/staff/orders" class="btn staff-touch-btn btn-sm position-relative @(path.Contains("/staff/orders") ? "btn-coffee" : "btn-outline-light border-0")">
                         <i class="bi bi-receipt-cutoff"></i> <span>Đơn hàng</span>
@@ -56,18 +56,28 @@
                     <a href="/staff/tables" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/tables") ? "btn-coffee" : "btn-outline-light border-0")">
                         <i class="bi bi-box-fill"></i> <span>Sơ đồ Bàn 3D</span>
                     </a>
-                    <a href="/staff/reservations" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/reservations") ? "btn-coffee" : "btn-outline-light border-0")">
-                        <i class="bi bi-calendar-check"></i> <span class="d-none d-xl-inline">Đặt bàn</span>
-                    </a>
-                    <a href="/staff/customers" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/customers") ? "btn-coffee" : "btn-outline-light border-0")">
-                        <i class="bi bi-people-fill"></i> <span class="d-none d-xl-inline">Khách</span>
-                    </a>
-                    @if (canToggleProduct)
-                    {
-                        <a href="/staff/availability" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/availability") ? "btn-coffee" : "btn-outline-light border-0")">
-                            <i class="bi bi-toggle-on"></i> <span class="d-none d-xl-inline">Tạm hết</span>
-                        </a>
-                    }
+                    <div class="dropdown">
+                        <button type="button" class="btn staff-touch-btn btn-sm dropdown-toggle @(isUtilityActive ? "btn-coffee" : "btn-outline-light border-0")" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-three-dots"></i> <span>Tiện ích</span>
+                        </button>
+                        <ul class="dropdown-menu shadow border-0 rounded-3">
+                            <li>
+                                <a class="dropdown-item py-2 @(path.Contains("/staff/reservations") ? "active bg-coffee text-white" : "")" href="/staff/reservations">
+                                    <i class="bi bi-calendar-check me-2"></i>Lịch đặt bàn
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item py-2 @(path.Contains("/staff/customers") ? "active bg-coffee text-white" : "")" href="/staff/customers">
+                                    <i class="bi bi-people-fill me-2"></i>Khách hàng
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item py-2 @(path.Contains("/staff/availability") ? "active bg-coffee text-white" : "")" href="/staff/availability">
+                                    <i class="bi bi-toggle-on me-2"></i>Bật / Tắt hết món
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
                 </nav>
             </div>
 

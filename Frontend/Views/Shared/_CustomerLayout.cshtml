@@ -5,6 +5,7 @@
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var cart = await CartService.GetCartSummaryAsync(userId);
     var currentPath = Context.Request.Path.Value ?? "/";
+    bool showMobileStickyCart = cart.TotalQuantity > 0 && !currentPath.StartsWith("/cart") && !currentPath.StartsWith("/checkout");
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -12,6 +13,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} – {store.ShopName}" : store.ShopName)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
@@ -43,31 +47,28 @@
                             <i class="bi bi-cup-hot-fill"></i>
                         </span>
                     }
-                    <div>
-                        <span class="font-display fs-5 d-block lh-1">@store.ShopName</span>
-                        <small class="text-muted fw-normal" style="font-size: 0.72rem;">3D Specialty Coffee &amp; Bakery</small>
-                    </div>
+                    <span class="font-display fs-5 lh-1">@store.ShopName</span>
                 </a>
 
                 <div class="d-flex align-items-center gap-2 d-lg-none">
-                    <a href="/cart" class="btn btn-outline-coffee position-relative px-3" aria-label="Giỏ hàng">
-                        <i class="bi bi-bag-heart-fill"></i>
-                        @if (cart.TotalQuantity > 0)
-                        {
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" data-cart-badge>
+                    @if (!showMobileStickyCart)
+                    {
+                        <a href="/cart" class="btn btn-outline-coffee position-relative px-3" aria-label="Giỏ hàng">
+                            <i class="bi bi-bag-heart-fill"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" data-cart-badge style="display: @(cart.TotalQuantity > 0 ? "inline-block" : "none");">
                                 @cart.TotalQuantity
                             </span>
-                        }
-                    </a>
+                        </a>
+                    }
                     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#customerNav" aria-label="Mở menu">
                         <i class="bi bi-list fs-2 text-coffee"></i>
                     </button>
                 </div>
 
                 <div class="collapse navbar-collapse" id="customerNav">
-                    <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
+                    <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-2">
                         <li class="nav-item">
-                            <a class="nav-link fw-semibold @(currentPath == "/" ? "text-coffee" : "")" href="/">Trang chủ 3D</a>
+                            <a class="nav-link fw-semibold @(currentPath == "/" ? "text-coffee" : "")" href="/">Trang chủ</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link fw-semibold @(currentPath.StartsWith("/menu") || currentPath.StartsWith("/product") ? "text-coffee" : "")" href="/menu">Thực đơn</a>
@@ -76,10 +77,7 @@
                             <a class="nav-link fw-semibold @(currentPath.StartsWith("/reservation") ? "text-coffee" : "")" href="/reservation">Đặt bàn 3D</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link fw-semibold @(currentPath.StartsWith("/about") ? "text-coffee" : "")" href="/about">Giới thiệu</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link fw-semibold @(currentPath.StartsWith("/contact") ? "text-coffee" : "")" href="/contact">Liên hệ</a>
+                            <a class="nav-link fw-semibold @(currentPath.StartsWith("/about") || currentPath.StartsWith("/contact") ? "text-coffee" : "")" href="/about">Về chúng tôi</a>
                         </li>
                     </ul>
 
@@ -99,7 +97,7 @@
 
                         <a href="/cart" class="btn btn-outline-coffee position-relative d-none d-lg-inline-flex px-3">
                             <i class="bi bi-bag-heart-fill me-2"></i> Giỏ hàng
-                            <span class="badge rounded-pill bg-accent text-white ms-2" style="background: var(--brand-accent);" data-cart-badge>
+                            <span class="badge rounded-pill text-white ms-2" style="background: var(--brand-accent); display: @(cart.TotalQuantity > 0 ? "inline-block" : "none");" data-cart-badge>
                                 @cart.TotalQuantity
                             </span>
                         </a>
@@ -146,7 +144,7 @@
     </main>
 
     <!-- Thanh giỏ hàng cố định trên Mobile khi có món (Mục 12) -->
-    @if (cart.TotalQuantity > 0 && !currentPath.StartsWith("/cart") && !currentPath.StartsWith("/checkout"))
+    @if (showMobileStickyCart)
     {
         <div class="mobile-sticky-cart d-lg-none">
             <div class="d-flex align-items-center justify-content-between">
@@ -189,6 +187,7 @@
                         <li><a href="/menu" class="text-white-50 text-decoration-none">Thực đơn đồ uống &amp; bánh</a></li>
                         <li><a href="/reservation" class="text-white-50 text-decoration-none">Đặt bàn trước trên sơ đồ 3D</a></li>
                         <li><a href="/orders" class="text-white-50 text-decoration-none">Tra cứu tiến trình đơn hàng</a></li>
+                        <li><a href="/contact" class="text-white-50 text-decoration-none">Liên hệ &amp; Bản đồ quán</a></li>
                     </ul>
                     @if (!string.IsNullOrWhiteSpace(store.FacebookUrl) || !string.IsNullOrWhiteSpace(store.ZaloUrl))
                     {
@@ -217,9 +216,145 @@
         </div>
     </footer>
 
+    <!-- Chatbox AI Tư vấn Khách hàng (ML.NET Intent Classifier) -->
+    <div class="no-print">
+        <button type="button" id="aiChatToggleBtn" class="btn btn-coffee ai-chat-fab d-inline-flex align-items-center gap-2" aria-label="Mở Trợ lý AI Đạt Mộc">
+            <i class="bi bi-robot fs-5"></i>
+            <span class="fw-bold small">Trợ lý AI</span>
+        </button>
+
+        <div id="aiChatPanel" class="ai-chat-panel" role="dialog" aria-label="Trợ lý AI Đạt Mộc">
+            <div class="bg-coffee text-white px-3 py-2 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-cpu-fill text-warning"></i>
+                    <div>
+                        <strong class="d-block small lh-1">Trợ lý AI @store.ShopName</strong>
+                        <small class="text-white-50" style="font-size: 0.7rem;">ML.NET SdcaMaximumEntropy</small>
+                    </div>
+                </div>
+                <button type="button" id="aiChatCloseBtn" class="btn-close btn-close-white btn-sm" aria-label="Đóng chat"></button>
+            </div>
+
+            <div class="ai-chat-messages" id="aiChatMessages">
+                <div class="ai-msg-bot">
+                    <div>Xin chào! Em là <strong>Trợ lý AI Đạt Mộc</strong>. Anh cần tìm món ngon, kiểm tra bàn trống 3D hay xem mã giảm giá hôm nay ạ?</div>
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        <button type="button" class="ai-chip" data-ai-q="Món nào bán chạy nhất?">Món bán chạy</button>
+                        <button type="button" class="ai-chip" data-ai-q="Còn bàn trống không?">Bàn trống 3D</button>
+                        <button type="button" class="ai-chip" data-ai-q="Có mã giảm giá gì?">Mã ưu đãi</button>
+                        <button type="button" class="ai-chip" data-ai-q="Giờ mở cửa &amp; địa chỉ?">Giờ mở cửa</button>
+                    </div>
+                </div>
+            </div>
+
+            <form id="aiChatForm" class="p-2 bg-white border-top d-flex gap-2">
+                <input type="text" id="aiChatInput" class="form-control form-control-sm" maxlength="300" placeholder="Hỏi món ngon, bàn trống, khuyến mãi..." required />
+                <button type="submit" id="aiChatSendBtn" class="btn btn-sm btn-accent text-white px-3" aria-label="Gửi">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/signalr/signalr.min.js"></script>
     <script src="~/js/realtime-hub.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            const toggleBtn = document.getElementById('aiChatToggleBtn');
+            const closeBtn = document.getElementById('aiChatCloseBtn');
+            const panel = document.getElementById('aiChatPanel');
+            const form = document.getElementById('aiChatForm');
+            const input = document.getElementById('aiChatInput');
+            const msgs = document.getElementById('aiChatMessages');
+            if (!toggleBtn || !panel || !form || !input || !msgs) return;
+
+            const esc = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+            const formatMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+            toggleBtn.addEventListener('click', () => {
+                panel.classList.toggle('is-open');
+                if (panel.classList.contains('is-open')) input.focus();
+            });
+            closeBtn?.addEventListener('click', () => panel.classList.remove('is-open'));
+
+            async function sendQuestion(text) {
+                const q = (text || '').trim();
+                if (!q) return;
+
+                const userEl = document.createElement('div');
+                userEl.className = 'ai-msg-user';
+                userEl.textContent = q;
+                msgs.appendChild(userEl);
+
+                const loadingEl = document.createElement('div');
+                loadingEl.className = 'ai-msg-bot text-muted';
+                loadingEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang phân tích bằng ML.NET...';
+                msgs.appendChild(loadingEl);
+                msgs.scrollTop = msgs.scrollHeight;
+
+                try {
+                    const res = await fetch('/api/v1/ml/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ message: q })
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    loadingEl.remove();
+
+                    const botEl = document.createElement('div');
+                    botEl.className = 'ai-msg-bot';
+
+                    let sugHtml = '';
+                    if (data.suggestions && data.suggestions.length > 0) {
+                        sugHtml = '<div class="d-grid gap-1 mt-2">' + data.suggestions.map(s => `
+                            <a href="${esc(s.url)}" class="border rounded-3 px-2 py-1 text-decoration-none bg-light d-flex justify-content-between align-items-center gap-2">
+                                <span class="min-w-0">
+                                    <strong class="d-block text-coffee small text-truncate">${esc(s.title)}</strong>
+                                    ${s.subtitle ? `<small class="text-muted d-block text-truncate" style="font-size:0.72rem;">${esc(s.subtitle)}</small>` : ''}
+                                </span>
+                                <i class="bi bi-chevron-right text-coffee small"></i>
+                            </a>`).join('') + '</div>';
+                    }
+
+                    let chipHtml = '';
+                    if (data.quickReplies && data.quickReplies.length > 0) {
+                        chipHtml = '<div class="d-flex flex-wrap gap-1 mt-2">' + data.quickReplies.map(c =>
+                            `<button type="button" class="ai-chip" data-ai-q="${esc(c)}">${esc(c)}</button>`).join('') + '</div>';
+                    }
+
+                    const pct = Math.round((Number(data.confidence) || 0) * 100);
+                    botEl.innerHTML = `
+                        <div>${formatMd(data.reply)}</div>
+                        ${sugHtml}
+                        ${chipHtml}
+                        <div class="text-muted mt-1" style="font-size:0.68rem;">
+                            <i class="bi bi-cpu me-1"></i>Intent: <code>${esc(data.intent)}</code> • ${pct}%
+                        </div>`;
+                    msgs.appendChild(botEl);
+                } catch (_) {
+                    loadingEl.textContent = 'Xin lỗi, trợ lý AI tạm thời bận. Anh thử lại nhé!';
+                }
+                msgs.scrollTop = msgs.scrollHeight;
+            }
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = input.value;
+                input.value = '';
+                sendQuestion(val);
+            });
+
+            msgs.addEventListener('click', (e) => {
+                const chip = e.target.closest('[data-ai-q]');
+                if (chip) sendQuestion(chip.dataset.aiQ);
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

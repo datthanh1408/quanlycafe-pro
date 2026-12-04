@@ -12,6 +12,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["Title"] ?? "Quản trị") – Admin @store.ShopName</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
@@ -47,6 +50,7 @@
             </div>
 
             <nav class="py-2 flex-grow-1 overflow-auto">
+                <div class="admin-nav-group">Vận hành</div>
                 <a href="/admin/dashboard" class="admin-nav-link @(path.Contains("/admin/dashboard") ? "active" : "")">
                     <i class="bi bi-speedometer2 fs-5"></i> <span class="nav-label">Dashboard Tổng quan</span>
                 </a>
@@ -58,6 +62,8 @@
                 <a href="/admin/tables" class="admin-nav-link @(path.Contains("/admin/tables") ? "active" : "")">
                     <i class="bi bi-box-fill fs-5"></i> <span class="nav-label">Sơ đồ Bàn 3D</span>
                 </a>
+
+                <div class="admin-nav-group">Thực đơn &amp; Kho</div>
                 <a href="/admin/products" class="admin-nav-link @(path.Contains("/admin/products") ? "active" : "")">
                     <i class="bi bi-cup-straw fs-5"></i> <span class="nav-label">Sản phẩm &amp; Công thức</span>
                 </a>
@@ -75,11 +81,13 @@
                         <span class="badge rounded-pill bg-danger nav-label">@lowStockCount</span>
                     }
                 </a>
+
+                <div class="admin-nav-group">Kinh doanh &amp; Hệ thống</div>
                 <a href="/admin/promotions" class="admin-nav-link @(path.Contains("/admin/promotions") ? "active" : "")">
                     <i class="bi bi-ticket-perforated-fill fs-5"></i> <span class="nav-label">Khuyến mãi</span>
                 </a>
                 <a href="/admin/employees" class="admin-nav-link @(path.Contains("/admin/employees") ? "active" : "")">
-                    <i class="bi bi-person-Vcard-fill bi-person-badge-fill fs-5"></i> <span class="nav-label">Quản lý Nhân sự</span>
+                    <i class="bi bi-person-badge-fill fs-5"></i> <span class="nav-label">Quản lý Nhân sự</span>
                 </a>
                 <a href="/admin/customers" class="admin-nav-link @(path.Contains("/admin/customers") ? "active" : "")">
                     <i class="bi bi-people-fill fs-5"></i> <span class="nav-label">Khách hàng</span>

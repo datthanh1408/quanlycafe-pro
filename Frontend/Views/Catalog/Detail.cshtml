@@ -186,6 +186,20 @@
         </div>
     </div>
 
+    <!-- Gợi ý món đi kèm thông minh bằng Học máy ML.NET (gọi RESTful API /api/v1/ml/recommend) -->
+    <section class="mt-5 pt-3" id="mlRecommendSection" style="display: none;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <span class="badge bg-cream text-coffee border mb-1">
+                    <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET Matrix Factorization
+                </span>
+                <h2 class="h4 fw-bold font-display mb-0">Khách thường gọi kèm cùng món này</h2>
+            </div>
+            <small class="text-muted" id="mlRecommendMeta"></small>
+        </div>
+        <div class="row g-3" id="mlRecommendGrid"></div>
+    </section>
+
     <!-- Gợi ý món cùng danh mục -->
     @if (Model.RelatedProducts.Count > 0)
     {
@@ -267,6 +281,50 @@
             qtyEl.value = Math.min(99, (parseInt(qtyEl.value, 10) || 1) + 1);
             recalculateAndSync3D();
         });
+
+        // Tải gợi ý món ăn từ mô hình Học máy ML.NET Matrix Factorization
+        (async function loadMlRecommendations() {
+            const sec = document.getElementById('mlRecommendSection');
+            const grid = document.getElementById('mlRecommendGrid');
+            const meta = document.getElementById('mlRecommendMeta');
+            if (!sec || !grid) return;
+
+            const esc = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+            try {
+                const res = await fetch('/api/v1/ml/recommend?productId=@Model.Id&top=4');
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.items || data.items.length === 0) return;
+
+                if (meta) meta.textContent = data.algorithm || 'ML.NET Recommender';
+                grid.innerHTML = data.items.map(item => `
+                    <div class="col-6 col-lg-3">
+                        <a href="/product/${item.productId}" class="app-card text-decoration-none text-dark d-flex flex-column h-100 overflow-hidden">
+                            <div class="product-card-img-wrap">
+                                <img src="${esc(item.imageUrl)}" alt="${esc(item.name)}" loading="lazy" />
+                                <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
+                                    <i class="bi bi-stars text-warning me-1"></i>${Number(item.score).toFixed(2)}
+                                </span>
+                            </div>
+                            <div class="p-3 d-flex flex-column flex-grow-1 justify-content-between">
+                                <div>
+                                    <div class="small text-muted">${esc(item.categoryName)}</div>
+                                    <div class="fw-bold small mb-1">${esc(item.name)}</div>
+                                    <div class="text-secondary" style="font-size: 0.74rem;">${esc(item.reason)}</div>
+                                </div>
+                                <div class="pt-2 mt-2 border-top d-flex align-items-center justify-content-between">
+                                    <strong class="text-coffee small">${fmtVnd(item.displayPrice)}</strong>
+                                    <span class="btn btn-sm btn-outline-coffee px-2 py-0" style="min-height: 30px; font-size: 0.76rem;">Xem món</span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>`).join('');
+                sec.style.display = 'block';
+            } catch (_) { }
+        })();
     </script>
 }
 

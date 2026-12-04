@@ -10,98 +10,290 @@
             <span class="text-accent fw-bold small text-uppercase">Thưởng thức trọn vị</span>
             <h1 class="h2 fw-bold font-display mb-0">Thực đơn Đạt Mộc Coffee</h1>
         </div>
-        <span class="text-muted small">Hiển thị <strong>@Model.Products.TotalItems</strong> món</span>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-cream text-coffee border"><i class="bi bi-lightning-charge-fill me-1"></i>RESTful API</span>
+            <span class="text-muted small">Hiển thị <strong id="menuTotalCount">@Model.Products.TotalItems</strong> món</span>
+        </div>
     </div>
 
-    <!-- Chip Danh mục nhanh -->
-    <div class="d-flex flex-wrap gap-2 mb-4">
+    <!-- Chip Danh mục nhanh (gọi RESTful API không tải lại trang) -->
+    <div class="d-flex flex-wrap gap-2 mb-4" id="menuCategoryChips">
         <a href="/menu?keyword=@Model.Keyword&onlyAvailable=@Model.OnlyAvailable.ToString().ToLower()&sort=@Model.Sort"
+           data-api-cat=""
            class="btn btn-sm rounded-pill px-3 @(Model.CategoryId == null ? "btn-coffee" : "btn-outline-coffee")">
             Tất cả món
         </a>
         @foreach (var cat in Model.Categories)
         {
             <a href="/menu?categoryId=@cat.Id&keyword=@Model.Keyword&onlyAvailable=@Model.OnlyAvailable.ToString().ToLower()&sort=@Model.Sort"
+               data-api-cat="@cat.Id"
                class="btn btn-sm rounded-pill px-3 @(Model.CategoryId == cat.Id ? "btn-coffee" : "btn-outline-coffee")">
                 <i class="bi @cat.IconClass me-1"></i> @cat.Name
             </a>
         }
     </div>
 
-    <!-- Bộ lọc tìm kiếm (có debounce), khoảng giá, trạng thái còn hàng, sắp xếp (Mục 7.1) -->
-    <form method="get" action="/menu" id="menuFilterForm" class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
-        @if (Model.CategoryId.HasValue)
-        {
-            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
-        }
+    <!-- Bộ lọc tìm kiếm (gọi GET /api/v1/products mượt mà) -->
+    <form method="get" action="/menu" id="menuFilterForm" class="app-card p-3 mb-4">
+        <input type="hidden" name="categoryId" id="menuCategoryIdInput" value="@(Model.CategoryId?.ToString() ?? "")" />
         <div class="row g-2 align-items-center">
-            <div class="col-md-4">
+            <div class="col-md-6">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
                     <input type="text" name="keyword" id="menuSearchInput" value="@Model.Keyword" class="form-control border-start-0" placeholder="Tìm cà phê, trà đào, croissant..." />
                 </div>
             </div>
-            <div class="col-6 col-md-2">
-                <input type="number" name="minPrice" value="@Model.MinPrice" class="form-control" placeholder="Giá từ (₫)" min="0" step="5000" />
-            </div>
-            <div class="col-6 col-md-2">
-                <input type="number" name="maxPrice" value="@Model.MaxPrice" class="form-control" placeholder="Đến (₫)" min="0" step="5000" />
-            </div>
-            <div class="col-6 col-md-2">
-                <select name="sort" class="form-select" onchange="this.form.submit()">
+            <div class="col-6 col-md-3">
+                <select name="sort" id="menuSortSelect" class="form-select">
                     <option value="popular" selected="@(Model.Sort == "popular")">Phổ biến nhất</option>
                     <option value="newest" selected="@(Model.Sort == "newest")">Mới nhất</option>
                     <option value="price_asc" selected="@(Model.Sort == "price_asc")">Giá tăng dần</option>
                     <option value="price_desc" selected="@(Model.Sort == "price_desc")">Giá giảm dần</option>
                 </select>
             </div>
-            <div class="col-6 col-md-2 d-flex align-items-center justify-content-between gap-2">
-                <div class="form-check mb-0">
-                    <input class="form-check-input" type="checkbox" name="onlyAvailable" value="true" id="chkAvail" checked="@Model.OnlyAvailable" onchange="this.form.submit()" />
-                    <label class="form-check-label small" for="chkAvail">Còn hàng</label>
+            <div class="col-6 col-md-3 d-flex align-items-center justify-content-end gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" name="onlyAvailable" value="true" id="chkAvail" checked="@Model.OnlyAvailable" />
+                    <label class="form-check-label small fw-semibold" for="chkAvail">Chỉ món còn hàng</label>
                 </div>
-                <button type="submit" class="btn btn-coffee btn-sm px-3">Lọc</button>
             </div>
         </div>
     </form>
 
-    <!-- Lưới Sản phẩm / Empty State -->
-    @if (Model.Products.Items.Count == 0)
-    {
-        <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white">
-            <i class="bi bi-cup-straw display-4 text-muted mb-3"></i>
-            <h2 class="h5 fw-bold">Không tìm thấy món phù hợp</h2>
-            <p class="text-muted small mb-3">Hãy thử bỏ bớt điều kiện lọc hoặc tìm với từ khóa khác.</p>
-            <div>
-                <a href="/menu" class="btn btn-outline-coffee px-4">Xem lại toàn bộ thực đơn</a>
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="row g-4">
-            @foreach (var p in Model.Products.Items)
-            {
-                <div class="col-sm-6 col-lg-4">
-                    <partial name="_ProductCardPartial" model="p" />
-                </div>
-            }
-        </div>
+    <!-- Token AntiForgery dùng cho nút thêm vào giỏ render từ API -->
+    <div id="menuAntiforgeryHost" class="d-none">@Html.AntiForgeryToken()</div>
 
-        <partial name="_Pagination" model="(Model.Products.Page, Model.Products.TotalPages, baseQuery)" />
-    }
+    <!-- Lưới Sản phẩm / Empty State -->
+    <div id="menuGridWrap">
+        @if (Model.Products.Items.Count == 0)
+        {
+            <div class="app-card p-5 text-center">
+                <i class="bi bi-cup-straw display-4 text-muted mb-3"></i>
+                <h2 class="h5 fw-bold">Không tìm thấy món phù hợp</h2>
+                <p class="text-muted small mb-3">Hãy thử bỏ bớt điều kiện lọc hoặc tìm với từ khóa khác.</p>
+                <div>
+                    <a href="/menu" class="btn btn-outline-coffee px-4">Xem lại toàn bộ thực đơn</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4" id="menuProductGrid">
+                @foreach (var p in Model.Products.Items)
+                {
+                    <div class="col-sm-6 col-lg-4">
+                        <partial name="_ProductCardPartial" model="p" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div id="menuPaginationWrap">
+        @if (Model.Products.Items.Count > 0)
+        {
+            <partial name="_Pagination" model="(Model.Products.Page, Model.Products.TotalPages, baseQuery)" />
+        }
+    </div>
 </div>
 
 @section Scripts {
     <script>
         (function () {
-            let timer = null;
-            const inp = document.getElementById('menuSearchInput');
             const form = document.getElementById('menuFilterForm');
-            inp?.addEventListener('input', () => {
-                clearTimeout(timer);
-                timer = setTimeout(() => form?.submit(), 480);
+            const inpSearch = document.getElementById('menuSearchInput');
+            const selSort = document.getElementById('menuSortSelect');
+            const chkAvail = document.getElementById('chkAvail');
+            const catInput = document.getElementById('menuCategoryIdInput');
+            const chips = document.querySelectorAll('#menuCategoryChips [data-api-cat]');
+            const gridWrap = document.getElementById('menuGridWrap');
+            const paginationWrap = document.getElementById('menuPaginationWrap');
+            const totalCountEl = document.getElementById('menuTotalCount');
+            const csrfToken = document.querySelector('#menuAntiforgeryHost input[name="__RequestVerificationToken"]')?.value || '';
+
+            let timer = null;
+
+            const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
+            const esc = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+            function updateActiveChip(selectedCat) {
+                chips.forEach(a => {
+                    const isAct = (a.dataset.apiCat || '') === (selectedCat || '');
+                    a.classList.toggle('btn-coffee', isAct);
+                    a.classList.toggle('btn-outline-coffee', !isAct);
+                });
+            }
+
+            async function loadFromApi(page = 1) {
+                const params = new URLSearchParams();
+                const kw = (inpSearch?.value || '').trim();
+                const catId = (catInput?.value || '').trim();
+                const sort = selSort?.value || 'popular';
+                const onlyAvail = !!chkAvail?.checked;
+
+                if (kw) params.set('keyword', kw);
+                if (catId) params.set('categoryId', catId);
+                if (onlyAvail) params.set('onlyAvailable', 'true');
+                params.set('sort', sort);
+                params.set('page', String(page));
+                params.set('pageSize', '12');
+
+                gridWrap.style.opacity = '0.55';
+                try {
+                    const res = await fetch('/api/v1/products?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!res.ok) throw new Error('API error');
+                    const data = await res.json();
+
+                    if (totalCountEl) totalCountEl.textContent = data.totalItems ?? 0;
+
+                    const urlParams = new URLSearchParams();
+                    if (kw) urlParams.set('keyword', kw);
+                    if (catId) urlParams.set('categoryId', catId);
+                    if (onlyAvail) urlParams.set('onlyAvailable', 'true');
+                    if (sort !== 'popular') urlParams.set('sort', sort);
+                    if (page > 1) urlParams.set('page', String(page));
+                    const nextUrl = urlParams.toString() ? `/menu?${urlParams}` : '/menu';
+                    window.history.replaceState({}, '', nextUrl);
+
+                    renderProducts(data.items || [], nextUrl);
+                    renderPagination(data.page || 1, data.totalPages || 1);
+                } catch (_) {
+                    form?.submit();
+                } finally {
+                    gridWrap.style.opacity = '1';
+                }
+            }
+
+            function renderProducts(items, returnUrl) {
+                if (!items.length) {
+                    gridWrap.innerHTML = `
+                        <div class="app-card p-5 text-center">
+                            <i class="bi bi-cup-straw display-4 text-muted mb-3"></i>
+                            <h2 class="h5 fw-bold">Không tìm thấy món phù hợp</h2>
+                            <p class="text-muted small mb-3">Hãy thử bỏ bớt điều kiện lọc hoặc tìm với từ khóa khác.</p>
+                            <button type="button" class="btn btn-outline-coffee px-4" id="btnResetMenuFilter">Xem lại toàn bộ thực đơn</button>
+                        </div>`;
+                    document.getElementById('btnResetMenuFilter')?.addEventListener('click', () => {
+                        if (inpSearch) inpSearch.value = '';
+                        if (catInput) catInput.value = '';
+                        if (chkAvail) chkAvail.checked = false;
+                        if (selSort) selSort.value = 'popular';
+                        updateActiveChip('');
+                        loadFromApi(1);
+                    });
+                    return;
+                }
+
+                const cardsHtml = items.map(p => {
+                    const defaultSize = (p.sizes && p.sizes.length > 0) ? p.sizes[0].sizeName : '';
+                    const featuredBadge = (p.isFeatured && p.isAvailable)
+                        ? `<span class="badge bg-warning text-dark position-absolute top-0 start-0 m-2 shadow-sm"><i class="bi bi-stars me-1"></i>Nổi bật</span>` : '';
+                    const unavailOverlay = !p.isAvailable
+                        ? `<div class="unavailable-overlay"><span class="badge bg-danger px-3 py-2 fs-6 shadow">Tạm hết</span></div>` : '';
+                    const soldHtml = p.soldCount > 0
+                        ? `<span class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-fire text-warning"></i> Đã bán ${p.soldCount}</span>` : '';
+                    const sizeHint = defaultSize
+                        ? `<small class="text-muted d-block" style="font-size: 0.7rem;">Từ size ${esc(defaultSize)}</small>` : '';
+                    const actionBtn = p.isAvailable
+                        ? `<form method="post" action="/cart/add" class="m-0">
+                               <input type="hidden" name="__RequestVerificationToken" value="${esc(csrfToken)}" />
+                               <input type="hidden" name="productId" value="${p.id}" />
+                               <input type="hidden" name="sizeName" value="${esc(defaultSize)}" />
+                               <input type="hidden" name="quantity" value="1" />
+                               <input type="hidden" name="returnUrl" value="${esc(returnUrl)}" />
+                               <button type="submit" class="btn btn-sm btn-coffee px-3" aria-label="Thêm ${esc(p.name)} vào giỏ">
+                                   <i class="bi bi-bag-plus-fill me-1"></i> Đặt
+                               </button>
+                           </form>`
+                        : `<button type="button" class="btn btn-sm btn-secondary px-2" disabled>Tạm hết</button>`;
+
+                    return `
+                        <div class="col-sm-6 col-lg-4">
+                            <div class="product-card ${!p.isAvailable ? 'is-unavailable' : ''}">
+                                <a href="/product/${p.id}" class="product-card-img-wrap text-decoration-none d-block">
+                                    <img src="${esc(p.imageUrl)}" alt="${esc(p.name)}" loading="lazy" />
+                                    ${featuredBadge}${unavailOverlay}
+                                </a>
+                                <div class="p-3 d-flex flex-column flex-grow-1 justify-content-between">
+                                    <div>
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="text-muted small">${esc(p.categoryName)}</span>
+                                            ${soldHtml}
+                                        </div>
+                                        <h3 class="h6 fw-bold mb-1">
+                                            <a href="/product/${p.id}" class="text-dark text-decoration-none">${esc(p.name)}</a>
+                                        </h3>
+                                        <p class="text-muted small mb-3" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                                            ${esc(p.description || 'Thưởng thức hương vị tinh tuyển chuẩn Đạt Mộc Coffee.')}
+                                        </p>
+                                    </div>
+                                    <div class="pt-2 border-top d-flex align-items-center justify-content-between gap-2">
+                                        <div>
+                                            <span class="fw-bold text-coffee fs-6">${fmtVnd(p.displayPrice)}</span>
+                                            ${sizeHint}
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <a href="/product/${p.id}" class="btn btn-sm btn-outline-coffee px-2" title="Tùy chỉnh 3D &amp; Xem chi tiết">
+                                                <i class="bi bi-box me-1"></i>3D
+                                            </a>
+                                            ${actionBtn}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                gridWrap.innerHTML = `<div class="row g-4" id="menuProductGrid">${cardsHtml}</div>`;
+            }
+
+            function renderPagination(page, totalPages) {
+                if (totalPages <= 1) {
+                    paginationWrap.innerHTML = '';
+                    return;
+                }
+                let html = '<nav class="mt-4"><ul class="pagination justify-content-center mb-0">';
+                for (let i = 1; i <= totalPages; i++) {
+                    html += `<li class="page-item ${i === page ? 'active' : ''}">
+                        <button type="button" class="page-link" data-api-page="${i}">${i}</button>
+                    </li>`;
+                }
+                html += '</ul></nav>';
+                paginationWrap.innerHTML = html;
+                paginationWrap.querySelectorAll('[data-api-page]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        loadFromApi(parseInt(btn.dataset.apiPage, 10) || 1);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                });
+            }
+
+            chips.forEach(a => {
+                a.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const cat = a.dataset.apiCat || '';
+                    if (catInput) catInput.value = cat;
+                    updateActiveChip(cat);
+                    loadFromApi(1);
+                });
             });
+
+            form?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                loadFromApi(1);
+            });
+
+            inpSearch?.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => loadFromApi(1), 320);
+            });
+
+            selSort?.addEventListener('change', () => loadFromApi(1));
+            chkAvail?.addEventListener('change', () => loadFromApi(1));
         })();
     </script>
 }

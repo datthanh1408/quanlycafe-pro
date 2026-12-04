@@ -67,3 +67,8 @@ public static class AppPolicies
     }
 }
 
+public static class ApiAuthSchemes
+{
+    public const string JwtOrCookie = "Bearer,Identity.Application";
+}
+

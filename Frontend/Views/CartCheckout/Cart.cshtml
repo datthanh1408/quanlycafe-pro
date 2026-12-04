@@ -150,6 +150,73 @@
                 </div>
             </div>
         </div>
+
+        <!-- Gợi ý gọi thêm từ Mô hình Học máy ML.NET dựa trên giỏ hàng hiện tại -->
+        <section class="mt-4 pt-2" id="cartMlSection" style="display: none;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <span class="badge bg-cream text-coffee border mb-1">
+                        <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET Recommender
+                    </span>
+                    <h2 class="h5 fw-bold font-display mb-0">Gợi ý gọi thêm cho giỏ hàng của bạn</h2>
+                </div>
+                <small class="text-muted">Dự đoán từ lịch sử đơn hàng thực tế</small>
+            </div>
+            <div id="cartMlCsrf" class="d-none">@Html.AntiForgeryToken()</div>
+            <div class="row g-3" id="cartMlGrid"></div>
+        </section>
     }
 </div>
+
+@section Scripts {
+    @if (Model.Items.Count > 0)
+    {
+        var cartIdsCsv = string.Join(",", Model.Items.Select(i => i.ProductId).Distinct());
+        <script>
+            (async function () {
+                const sec = document.getElementById('cartMlSection');
+                const grid = document.getElementById('cartMlGrid');
+                const csrf = document.querySelector('#cartMlCsrf input[name="__RequestVerificationToken"]')?.value || '';
+                if (!sec || !grid) return;
+
+                const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
+                const esc = (s) => String(s ?? '')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+                try {
+                    const res = await fetch('/api/v1/ml/recommend?cartProductIds=@cartIdsCsv&top=4');
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (!data.items || data.items.length === 0) return;
+
+                    grid.innerHTML = data.items.map(it => `
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="app-card p-3 h-100 d-flex flex-column justify-content-between">
+                                <div class="d-flex align-items-center gap-3 mb-2">
+                                    <img src="${esc(it.imageUrl)}" alt="${esc(it.name)}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 58px; height: 58px;" />
+                                    <div class="min-w-0">
+                                        <a href="/product/${it.productId}" class="fw-bold small text-dark text-decoration-none d-block text-truncate">${esc(it.name)}</a>
+                                        <div class="text-coffee fw-bold small">${fmtVnd(it.displayPrice)}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">${esc(it.reason)}</div>
+                                    </div>
+                                </div>
+                                <form method="post" action="/cart/add" class="m-0">
+                                    <input type="hidden" name="__RequestVerificationToken" value="${esc(csrf)}" />
+                                    <input type="hidden" name="productId" value="${it.productId}" />
+                                    <input type="hidden" name="sizeName" value="${esc(it.defaultSizeName || '')}" />
+                                    <input type="hidden" name="quantity" value="1" />
+                                    <input type="hidden" name="returnUrl" value="/cart" />
+                                    <button type="submit" class="btn btn-sm btn-outline-coffee w-100">
+                                        <i class="bi bi-plus-lg me-1"></i>Thêm vào giỏ
+                                    </button>
+                                </form>
+                            </div>
+                        </div>`).join('');
+                    sec.style.display = 'block';
+                } catch (_) { }
+            })();
+        </script>
+    }
+}
 
