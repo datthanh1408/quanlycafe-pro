@@ -4,6 +4,7 @@
     ViewData["Title"] = "Cài đặt Hệ thống";
     var f = Model.Form;
     var activeTab = string.IsNullOrWhiteSpace(f.ActiveTab) ? "tab-store" : f.ActiveTab;
+    if (activeTab is "tab-brand" or "tab-contact") { activeTab = "tab-store"; }
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
@@ -19,31 +20,19 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link @(activeTab == "tab-store" ? "active" : "") text-coffee text-nowrap"
                         data-tab-key="tab-store" data-bs-toggle="tab" data-bs-target="#pane-store" type="button" role="tab">
-                    <i class="bi bi-shop me-1"></i>1. Thông tin Quán &amp; Logo
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link @(activeTab == "tab-brand" ? "active" : "") text-coffee text-nowrap"
-                        data-tab-key="tab-brand" data-bs-toggle="tab" data-bs-target="#pane-brand" type="button" role="tab">
-                    <i class="bi bi-palette-fill me-1"></i>2. Màu thương hiệu
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link @(activeTab == "tab-contact" ? "active" : "") text-coffee text-nowrap"
-                        data-tab-key="tab-contact" data-bs-toggle="tab" data-bs-target="#pane-contact" type="button" role="tab">
-                    <i class="bi bi-geo-alt-fill me-1"></i>3. Liên hệ, MXH &amp; Bản đồ
+                    <i class="bi bi-shop me-1"></i>1. Cửa hàng &amp; Thương hiệu
                 </button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link @(activeTab == "tab-payment" ? "active" : "") text-coffee text-nowrap"
                         data-tab-key="tab-payment" data-bs-toggle="tab" data-bs-target="#pane-payment" type="button" role="tab">
-                    <i class="bi bi-qr-code-scan me-1"></i>4. Thanh toán &amp; Ngân hàng QR
+                    <i class="bi bi-qr-code-scan me-1"></i>2. Thanh toán &amp; VietQR
                 </button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link @(activeTab == "tab-operations" ? "active" : "") text-coffee text-nowrap"
                         data-tab-key="tab-operations" data-bs-toggle="tab" data-bs-target="#pane-operations" type="button" role="tab">
-                    <i class="bi bi-truck me-1"></i>5. Giao hàng, Điểm &amp; Đặt bàn
+                    <i class="bi bi-truck me-1"></i>3. Vận hành &amp; Điểm thưởng
                 </button>
             </li>
         </ul>
@@ -96,9 +85,9 @@
             <input type="hidden" name="ActiveTab" id="activeTabInput" value="@activeTab" />
 
             <div class="tab-content">
-                <!-- TAB 1: THÔNG TIN QUÁN & GIỜ MỞ CỬA & LOGO -->
+                <!-- TAB 1: CỬA HÀNG, LOGO, MÀU THƯƠNG HIỆU & LIÊN HỆ -->
                 <div class="tab-pane fade @(activeTab == "tab-store" ? "show active" : "")" id="pane-store" role="tabpanel">
-                    <div class="row g-3">
+                    <div class="row g-3 mb-4">
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold">Tên quán thương hiệu <span class="text-danger">*</span></label>
                             <input type="text" name="ShopName" class="form-control fw-bold" value="@f.ShopName" required maxlength="120" />
@@ -137,65 +126,46 @@
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- TAB 2: MÀU THƯƠNG HIỆU (LIVE CSS VARIABLES) -->
-                <div class="tab-pane fade @(activeTab == "tab-brand" ? "show active" : "")" id="pane-brand" role="tabpanel">
+                    <hr class="my-4" />
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <p class="text-muted small mb-0">Chọn bảng màu bên dưới để xem trước trực tiếp (Live CSS Variables) ngay trên giao diện hiện tại trước khi nhấn Lưu.</p>
+                        <h6 class="fw-bold text-coffee mb-0"><i class="bi bi-palette-fill me-2"></i>Màu Thương hiệu (Live Preview)</h6>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="btnResetBrandColors">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i>Khôi phục màu Đạt Mộc gốc
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Khôi phục màu gốc
                         </button>
                     </div>
-
-                    <div class="row g-4 align-items-center">
+                    <div class="row g-3 mb-4">
                         <div class="col-12 col-md-4">
                             <div class="p-3 border rounded-3 bg-white">
-                                <label class="form-label fw-semibold">Màu Chủ đạo (Primary Color)</label>
+                                <label class="form-label fw-semibold small">Màu Chủ đạo (Primary)</label>
                                 <div class="d-flex align-items-center gap-2">
-                                    <input type="color" name="PrimaryColor" id="primaryColorInput" class="form-control form-control-color" value="@f.PrimaryColor" style="width: 56px; height: 44px;" />
-                                    <input type="text" id="primaryColorHex" class="form-control font-monospace" value="@f.PrimaryColor" readonly />
+                                    <input type="color" name="PrimaryColor" id="primaryColorInput" class="form-control form-control-color" value="@f.PrimaryColor" style="width: 48px; height: 38px;" />
+                                    <input type="text" id="primaryColorHex" class="form-control form-control-sm font-monospace" value="@f.PrimaryColor" readonly />
                                 </div>
                             </div>
                         </div>
-
                         <div class="col-12 col-md-4">
                             <div class="p-3 border rounded-3 bg-white">
-                                <label class="form-label fw-semibold">Màu Nền Kem (Secondary Color)</label>
+                                <label class="form-label fw-semibold small">Màu Nền Kem (Secondary)</label>
                                 <div class="d-flex align-items-center gap-2">
-                                    <input type="color" name="SecondaryColor" id="secondaryColorInput" class="form-control form-control-color" value="@f.SecondaryColor" style="width: 56px; height: 44px;" />
-                                    <input type="text" id="secondaryColorHex" class="form-control font-monospace" value="@f.SecondaryColor" readonly />
+                                    <input type="color" name="SecondaryColor" id="secondaryColorInput" class="form-control form-control-color" value="@f.SecondaryColor" style="width: 48px; height: 38px;" />
+                                    <input type="text" id="secondaryColorHex" class="form-control form-control-sm font-monospace" value="@f.SecondaryColor" readonly />
                                 </div>
                             </div>
                         </div>
-
                         <div class="col-12 col-md-4">
                             <div class="p-3 border rounded-3 bg-white">
-                                <label class="form-label fw-semibold">Màu Nhấn (Accent Color)</label>
+                                <label class="form-label fw-semibold small">Màu Nhấn (Accent)</label>
                                 <div class="d-flex align-items-center gap-2">
-                                    <input type="color" name="AccentColor" id="accentColorInput" class="form-control form-control-color" value="@f.AccentColor" style="width: 56px; height: 44px;" />
-                                    <input type="text" id="accentColorHex" class="form-control font-monospace" value="@f.AccentColor" readonly />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <div class="p-4 rounded-3 border bg-cream d-flex flex-wrap align-items-center justify-content-between gap-3">
-                                <div>
-                                    <h5 class="fw-bold text-coffee mb-1">Xem trước Bảng màu Thương hiệu @f.ShopName</h5>
-                                    <div class="small text-muted">Nền Secondary • Chữ tiêu đề Primary • Nút nhấn CTA Accent</div>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <span class="btn btn-coffee">Nút Primary</span>
-                                    <span class="btn btn-accent text-white">Nút Accent</span>
+                                    <input type="color" name="AccentColor" id="accentColorInput" class="form-control form-control-color" value="@f.AccentColor" style="width: 48px; height: 38px;" />
+                                    <input type="text" id="accentColorHex" class="form-control form-control-sm font-monospace" value="@f.AccentColor" readonly />
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- TAB 3: LIÊN HỆ, MXH & GOOGLE MAPS -->
-                <div class="tab-pane fade @(activeTab == "tab-contact" ? "show active" : "")" id="pane-contact" role="tabpanel">
+                    <hr class="my-4" />
+                    <h6 class="fw-bold text-coffee mb-3"><i class="bi bi-geo-alt-fill me-2"></i>Thông tin Liên hệ, MXH &amp; Bản đồ</h6>
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold">Số điện thoại Hotline</label>
@@ -217,14 +187,8 @@
                             <label class="form-label fw-semibold"><i class="bi bi-map-fill text-success me-1"></i>Google Maps Embed URL</label>
                             <input type="text" name="GoogleMapsEmbedUrl" class="form-control font-monospace small" value="@f.GoogleMapsEmbedUrl"
                                    placeholder="https://www.google.com/maps/embed?pb=..." />
-                            <div class="form-text">Có thể dán URL <code>https://www.google.com/maps/embed?...</code> hoặc dán nguyên thẻ <code>&lt;iframe&gt;</code> từ Google Maps, hệ thống sẽ tự trích xuất an toàn.</div>
+                            <div class="form-text">Có thể dán URL <code>https://www.google.com/maps/embed?...</code> hoặc nguyên thẻ <code>&lt;iframe&gt;</code>, hệ thống tự trích xuất an toàn.</div>
                         </div>
-                        @if (!string.IsNullOrWhiteSpace(f.GoogleMapsEmbedUrl))
-                        {
-                            <div class="col-12">
-                                <iframe src="@f.GoogleMapsEmbedUrl" class="w-100 rounded-3 border" style="height: 220px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                            </div>
-                        }
                     </div>
                 </div>
 

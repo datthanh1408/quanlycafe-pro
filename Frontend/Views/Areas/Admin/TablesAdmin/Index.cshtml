@@ -126,19 +126,21 @@
                         </select>
                     </div>
 
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label fw-semibold small">Tọa độ 3D PosX (m)</label>
-                            <input type="number" step="0.1" min="-12" max="12" name="PosX" id="formPosX" class="form-control form-control-sm font-monospace" value="@Model.Form.PosX.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                    <details class="mb-3 border rounded-3 p-2 bg-light">
+                        <summary class="small fw-semibold text-coffee" style="cursor:pointer;">
+                            <i class="bi bi-sliders me-1"></i>Tọa độ 3D nâng cao (tự cập nhật khi kéo thả)
+                        </summary>
+                        <div class="row g-2 mt-1">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small mb-1">PosX (m)</label>
+                                <input type="number" step="0.1" min="-12" max="12" name="PosX" id="formPosX" class="form-control form-control-sm font-monospace" value="@Model.Form.PosX.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small mb-1">PosY (m)</label>
+                                <input type="number" step="0.1" min="-12" max="12" name="PosY" id="formPosY" class="form-control form-control-sm font-monospace" value="@Model.Form.PosY.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                            </div>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label fw-semibold small">Tọa độ 3D PosY (m)</label>
-                            <input type="number" step="0.1" min="-12" max="12" name="PosY" id="formPosY" class="form-control form-control-sm font-monospace" value="@Model.Form.PosY.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
-                        </div>
-                        <div class="col-12">
-                            <small class="text-muted">Mẹo: Tầng 1 có X &lt; 0; Tầng 2 có X &gt; 0 &amp; Y &lt; 1.3; Sân vườn có X &gt; 0 &amp; Y &ge; 1.3.</small>
-                        </div>
-                    </div>
+                    </details>
 
                     <div class="form-check form-switch mb-4">
                         <input class="form-check-input" type="checkbox" role="switch" id="tblActiveSwitch" name="IsActive" value="true" checked="@Model.Form.IsActive" />

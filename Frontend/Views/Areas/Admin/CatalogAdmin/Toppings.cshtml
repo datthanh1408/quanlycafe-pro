@@ -5,23 +5,30 @@
     var isEditing = Model.Form.Id > 0;
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
-        <h4 class="fw-bold mb-1 text-coffee"><i class="bi bi-plus-circle-dotted me-2"></i>Quản lý Topping</h4>
+        <h4 class="fw-bold mb-1 text-coffee"><i class="bi bi-plus-circle-dotted me-2"></i>Thực đơn &amp; Topping</h4>
         <div class="text-muted small">Thiết lập các loại topping bán kèm đồ uống (trân châu, thạch, kem phô mai Macchiato, shot Espresso...).</div>
     </div>
-    <div class="d-flex gap-2">
-        <a href="/admin/products" class="btn btn-outline-coffee btn-sm">
-            <i class="bi bi-cup-straw me-1"></i>Gán vào Sản phẩm
+    @if (isEditing)
+    {
+        <a href="/admin/toppings" class="btn btn-coffee btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>Thêm Topping mới
         </a>
-        @if (isEditing)
-        {
-            <a href="/admin/toppings" class="btn btn-coffee btn-sm">
-                <i class="bi bi-plus-lg me-1"></i>Thêm Topping mới
-            </a>
-        }
-    </div>
+    }
 </div>
+
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a class="nav-link bg-white text-coffee border" href="/admin/products"><i class="bi bi-cup-straw me-1"></i>Sản phẩm</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link bg-white text-coffee border" href="/admin/categories"><i class="bi bi-tags me-1"></i>Danh mục</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link active bg-coffee" href="/admin/toppings"><i class="bi bi-plus-circle-dotted me-1"></i>Topping</a>
+    </li>
+</ul>
 
 <div class="row g-4">
     <!-- Form Thêm / Sửa Topping -->

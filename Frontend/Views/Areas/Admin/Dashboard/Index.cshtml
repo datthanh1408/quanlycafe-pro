@@ -53,109 +53,77 @@
     </div>
 </div>
 
-<!-- 6 KPI Stat Cards -->
+<!-- 4 KPI Stat Cards đồng đều trên 1 hàng -->
 <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100 border-start border-4" style="border-left-color: var(--brand-primary) !important;">
+    <div class="col-6 col-xl-3">
+        <div class="app-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Tổng doanh thu thực thu</div>
-                    <div class="fs-3 fw-bold text-coffee mt-1">@FormatHelper.Vnd(s.TotalRevenue)</div>
+                    <div class="text-muted small fw-semibold text-uppercase">Doanh thu thực thu</div>
+                    <div class="fs-4 fw-bold text-coffee mt-1">@FormatHelper.Vnd(s.TotalRevenue)</div>
                     <div class="small text-success mt-1">
-                        <i class="bi bi-patch-check-fill me-1"></i>@s.CompletedPaidOrders đơn Hoàn thành &amp; Đã thu tiền
+                        <i class="bi bi-patch-check-fill me-1"></i>@s.CompletedPaidOrders đơn đã thu
                     </div>
                 </div>
-                <span class="rounded-3 bg-cream text-coffee d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-cash-stack fs-4"></i>
+                <span class="rounded-3 bg-cream text-coffee d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-cash-stack fs-5"></i>
                 </span>
             </div>
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100 border-start border-4 border-primary">
+    <div class="col-6 col-xl-3">
+        <div class="app-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Tổng đơn hàng trong kỳ</div>
-                    <div class="fs-3 fw-bold mt-1">@s.TotalOrders</div>
-                    <div class="small text-muted mt-1">
-                        <a href="/admin/orders" class="text-decoration-none">Xem chi tiết danh sách đơn <i class="bi bi-arrow-right"></i></a>
-                    </div>
-                </div>
-                <span class="rounded-3 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-receipt-cutoff fs-4"></i>
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100 border-start border-4 border-warning">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Đơn đang xử lý hiện tại</div>
-                    <div class="fs-3 fw-bold text-warning mt-1">@s.ProcessingOrders</div>
-                    <div class="small text-muted mt-1">
-                        <a href="/admin/orders?status=Pending" class="text-decoration-none text-warning fw-semibold">Theo dõi tiến độ pha chế <i class="bi bi-arrow-right"></i></a>
-                    </div>
-                </div>
-                <span class="rounded-3 bg-warning bg-opacity-15 text-warning d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-cup-hot-fill fs-4"></i>
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Tổng khách hàng</div>
-                    <div class="fs-3 fw-bold mt-1">@s.TotalCustomers</div>
-                    <div class="small text-muted mt-1">
-                        <a href="/admin/customers" class="text-decoration-none">Quản lý thành viên &amp; Điểm <i class="bi bi-arrow-right"></i></a>
-                    </div>
-                </div>
-                <span class="rounded-3 bg-info bg-opacity-10 text-info d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-people-fill fs-4"></i>
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Tổng sản phẩm thực đơn</div>
-                    <div class="fs-3 fw-bold mt-1">@s.TotalProducts</div>
-                    <div class="small text-muted mt-1">
-                        <a href="/admin/products" class="text-decoration-none">Quản lý món &amp; Công thức <i class="bi bi-arrow-right"></i></a>
-                    </div>
-                </div>
-                <span class="rounded-3 bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-cup-straw fs-4"></i>
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="stat-card h-100 @(s.LowStockIngredients.Count > 0 ? "border-danger border-start border-4" : "")">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Cảnh báo nguyên liệu sắp hết</div>
-                    <div class="fs-3 fw-bold @(s.LowStockIngredients.Count > 0 ? "text-danger" : "text-success") mt-1">
-                        @s.LowStockIngredients.Count
-                    </div>
+                    <div class="text-muted small fw-semibold text-uppercase">Đơn hàng</div>
+                    <div class="fs-4 fw-bold mt-1">@s.TotalOrders</div>
                     <div class="small mt-1">
-                        <a href="/admin/inventory?lowStockOnly=true" class="text-decoration-none @(s.LowStockIngredients.Count > 0 ? "text-danger fw-semibold" : "text-muted")">
-                            @(s.LowStockIngredients.Count > 0 ? "Cần nhập kho bổ sung ngay" : "Tồn kho ổn định") <i class="bi bi-arrow-right"></i>
+                        <a href="/admin/orders?status=Pending" class="text-decoration-none @(s.ProcessingOrders > 0 ? "text-warning fw-semibold" : "text-muted")">
+                            @s.ProcessingOrders đang xử lý <i class="bi bi-arrow-right"></i>
                         </a>
                     </div>
                 </div>
-                <span class="rounded-3 @(s.LowStockIngredients.Count > 0 ? "bg-danger bg-opacity-10 text-danger" : "bg-secondary bg-opacity-10 text-secondary") d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                    <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+                <span class="rounded-3 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-receipt-cutoff fs-5"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="app-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Khách hàng &amp; Món</div>
+                    <div class="fs-4 fw-bold mt-1">@s.TotalCustomers <span class="fs-6 fw-normal text-muted">/ @s.TotalProducts món</span></div>
+                    <div class="small text-muted mt-1">
+                        <a href="/admin/products" class="text-decoration-none text-coffee">Quản lý thực đơn <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                </div>
+                <span class="rounded-3 bg-info bg-opacity-10 text-info d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-people-fill fs-5"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="app-card p-3 h-100 @(s.LowStockIngredients.Count > 0 ? "border-danger" : "")">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Cảnh báo tồn kho</div>
+                    <div class="fs-4 fw-bold @(s.LowStockIngredients.Count > 0 ? "text-danger" : "text-success") mt-1">
+                        @s.LowStockIngredients.Count <span class="fs-6 fw-normal text-muted">NL sắp hết</span>
+                    </div>
+                    <div class="small mt-1">
+                        <a href="/admin/inventory?lowStockOnly=true" class="text-decoration-none @(s.LowStockIngredients.Count > 0 ? "text-danger fw-semibold" : "text-muted")">
+                            @(s.LowStockIngredients.Count > 0 ? "Nhập kho ngay" : "Tồn kho ổn định") <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+                <span class="rounded-3 @(s.LowStockIngredients.Count > 0 ? "bg-danger bg-opacity-10 text-danger" : "bg-success bg-opacity-10 text-success") d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
                 </span>
             </div>
         </div>
@@ -338,8 +306,8 @@
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
         <div>
-            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-coffee me-2"></i>Đơn hàng gần đây</h6>
-            <small class="text-muted">10 đơn phát sinh mới nhất trong kỳ đã chọn</small>
+            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-coffee me-2"></i>5 Đơn hàng gần đây</h6>
+            <small class="text-muted">Đơn phát sinh mới nhất trong kỳ đã chọn</small>
         </div>
         <a href="/admin/orders" class="btn btn-sm btn-outline-coffee" style="min-height: 36px;">
             Quản lý tất cả đơn <i class="bi bi-arrow-right ms-1"></i>
@@ -368,7 +336,7 @@
                 }
                 else
                 {
-                    @foreach (var o in s.RecentOrders)
+                    @foreach (var o in s.RecentOrders.Take(5))
                     {
                         <tr>
                             <td class="ps-3 fw-bold text-coffee">

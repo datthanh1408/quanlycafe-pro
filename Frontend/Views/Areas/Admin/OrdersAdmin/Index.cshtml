@@ -27,11 +27,14 @@
     </div>
 </div>
 
-<!-- Bộ lọc Server-side -->
+<!-- Bộ lọc 2 tầng gọn gàng -->
+@{
+    bool hasAdvFilter = Model.PaymentStatus.HasValue || Model.OrderType.HasValue || !string.IsNullOrWhiteSpace(Model.StaffId);
+}
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body py-3">
         <form method="get" action="/admin/orders" class="row g-2 align-items-end">
-            <div class="col-12 col-md-4 col-xl-3">
+            <div class="col-12 col-md-4">
                 <label class="form-label small fw-semibold mb-1">Tìm mã đơn / Khách / SĐT</label>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
@@ -39,7 +42,7 @@
                 </div>
             </div>
 
-            <div class="col-6 col-md-4 col-xl-2">
+            <div class="col-6 col-md-2">
                 <label class="form-label small fw-semibold mb-1">Trạng thái đơn</label>
                 <select name="status" class="form-select form-select-sm">
                     <option value="">-- Tất cả --</option>
@@ -50,56 +53,61 @@
                 </select>
             </div>
 
-            <div class="col-6 col-md-4 col-xl-2">
-                <label class="form-label small fw-semibold mb-1">TT Thanh toán</label>
-                <select name="paymentStatus" class="form-select form-select-sm">
-                    <option value="">-- Tất cả --</option>
-                    @foreach (var ps in Enum.GetValues<PaymentStatus>())
-                    {
-                        <option value="@ps" selected="@(Model.PaymentStatus == ps)">@ps.GetDisplayName()</option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-6 col-md-3 col-xl-1">
-                <label class="form-label small fw-semibold mb-1">Hình thức</label>
-                <select name="orderType" class="form-select form-select-sm">
-                    <option value="">Tất cả</option>
-                    @foreach (var ot in Enum.GetValues<OrderType>())
-                    {
-                        <option value="@ot" selected="@(Model.OrderType == ot)">@ot.GetDisplayName()</option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-6 col-md-3 col-xl-2">
-                <label class="form-label small fw-semibold mb-1">Nhân viên xử lý</label>
-                <select name="staffId" class="form-select form-select-sm">
-                    <option value="">-- Mọi nhân viên --</option>
-                    @foreach (var stf in Model.StaffMembers)
-                    {
-                        <option value="@stf.Id" selected="@(Model.StaffId == stf.Id)">@stf.FullName</option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-6 col-md-2 col-xl-1">
+            <div class="col-6 col-md-2">
                 <label class="form-label small fw-semibold mb-1">Từ ngày</label>
                 <input type="date" name="fromDate" class="form-control form-control-sm" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" />
             </div>
 
-            <div class="col-6 col-md-2 col-xl-1">
+            <div class="col-6 col-md-2">
                 <label class="form-label small fw-semibold mb-1">Đến ngày</label>
                 <input type="date" name="toDate" class="form-control form-control-sm" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" />
             </div>
 
-            <div class="col-12 d-flex justify-content-end gap-2 mt-2">
-                <a href="/admin/orders" class="btn btn-sm btn-light border">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa bộ lọc
-                </a>
-                <button type="submit" class="btn btn-sm btn-coffee px-4" style="min-height: 36px;">
-                    <i class="bi bi-funnel-fill me-1"></i>Áp dụng lọc
+            <div class="col-6 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-coffee flex-grow-1" title="Áp dụng lọc">
+                    <i class="bi bi-funnel-fill me-1"></i>Lọc
                 </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#ordersAdvFilters" aria-expanded="@(hasAdvFilter ? "true" : "false")" title="Bộ lọc nâng cao">
+                    <i class="bi bi-sliders"></i>
+                </button>
+                <a href="/admin/orders" class="btn btn-sm btn-light border" title="Xóa bộ lọc">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+
+            <div class="col-12 collapse @(hasAdvFilter ? "show" : "")" id="ordersAdvFilters">
+                <div class="row g-2 pt-2 border-top mt-1">
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Trạng thái thanh toán</label>
+                        <select name="paymentStatus" class="form-select form-select-sm">
+                            <option value="">-- Tất cả --</option>
+                            @foreach (var ps in Enum.GetValues<PaymentStatus>())
+                            {
+                                <option value="@ps" selected="@(Model.PaymentStatus == ps)">@ps.GetDisplayName()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Hình thức nhận món</label>
+                        <select name="orderType" class="form-select form-select-sm">
+                            <option value="">Tất cả</option>
+                            @foreach (var ot in Enum.GetValues<OrderType>())
+                            {
+                                <option value="@ot" selected="@(Model.OrderType == ot)">@ot.GetDisplayName()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Nhân viên xử lý</label>
+                        <select name="staffId" class="form-select form-select-sm">
+                            <option value="">-- Mọi nhân viên --</option>
+                            @foreach (var stf in Model.StaffMembers)
+                            {
+                                <option value="@stf.Id" selected="@(Model.StaffId == stf.Id)">@stf.FullName</option>
+                            }
+                        </select>
+                    </div>
+                </div>
             </div>
         </form>
     </div>
