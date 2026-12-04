@@ -291,7 +291,7 @@ public class MlPredictionService : IMlPredictionService
         if (mentionedProduct != null && intent is "Greeting" or "BestSeller" or "MenuByCategory")
         {
             var price = mentionedProduct.Sizes.OrderBy(s => s.Price).FirstOrDefault()?.Price ?? mentionedProduct.BasePrice;
-            resp.Reply = $"Món **{mentionedProduct.Name}** hiện đang phục vụ với giá từ **{FormatHelper.Vnd(price)}**. Dưới đây là món này cùng các gợi ý gọi kèm từ mô hình Matrix Factorization:";
+            resp.Reply = $"Món **{mentionedProduct.Name}** hiện đang phục vụ với giá từ **{FormatHelper.Vnd(price)}**. Dưới đây là món này cùng một số gợi ý thường được gọi kèm:";
             resp.Suggestions.Add(new ChatSuggestionItemDto(
                 mentionedProduct.Name,
                 $"{FormatHelper.Vnd(price)} • Tùy chỉnh ly 3D",

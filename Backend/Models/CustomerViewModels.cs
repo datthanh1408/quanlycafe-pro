@@ -25,7 +25,7 @@ public class HomeIndexVm
     public List<Category> Categories { get; set; } = new();
     public List<ProductCardVm> FeaturedProducts { get; set; } = new();
     public List<Promotion> ActivePromotions { get; set; } = new();
-    public List<Table3DDto> Tables3D { get; set; } = new();
+    public List<PublicTable3DDto> Tables3D { get; set; } = new();
     public int AvailableTableCount => Tables3D.Count(t => t.Status == TableStatus.Available);
 }
 
@@ -63,7 +63,7 @@ public class ProductDetailVm
 public class CheckoutFormVm
 {
     [Required(ErrorMessage = "Vui lòng nhập họ tên người nhận.")]
-    [MaxLength(120)]
+    [MaxLength(120, ErrorMessage = "Họ tên người nhận tối đa 120 ký tự.")]
     public string CustomerName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập số điện thoại liên hệ.")]
@@ -74,7 +74,7 @@ public class CheckoutFormVm
 
     public int? TableId { get; set; }
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "Địa chỉ giao hàng tối đa 300 ký tự.")]
     public string? DeliveryAddress { get; set; }
 
     [Required(ErrorMessage = "Vui lòng chọn phương thức thanh toán.")]
@@ -94,7 +94,7 @@ public class CheckoutPageVm
     public CartSummaryDto Cart { get; set; } = new();
     public StoreSettingsDto Store { get; set; } = new();
     public List<PaymentMethodConfig> PaymentMethods { get; set; } = new();
-    public List<Table3DDto> Tables3D { get; set; } = new();
+    public List<PublicTable3DDto> Tables3D { get; set; } = new();
 }
 
 public class ReservationCreateVm
@@ -103,7 +103,7 @@ public class ReservationCreateVm
     public int TableId { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập họ tên.")]
-    [MaxLength(120)]
+    [MaxLength(120, ErrorMessage = "Họ tên tối đa 120 ký tự.")]
     public string CustomerName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
@@ -116,7 +116,9 @@ public class ReservationCreateVm
     [Required(ErrorMessage = "Vui lòng chọn thời gian đến.")]
     public DateTime ReservedAtLocal { get; set; }
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "Yêu cầu đặc biệt tối đa 200 ký tự.")]
     public string? Note { get; set; }
+
+    public string IdempotencyToken { get; set; } = Guid.NewGuid().ToString("N");
 }
 

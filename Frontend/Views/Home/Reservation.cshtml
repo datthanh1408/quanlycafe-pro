@@ -2,7 +2,7 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Đặt bàn trực tuyến & Sơ đồ 3D thực tế";
-    var tablesList = ViewBag.Tables3D as List<Table3DDto> ?? new List<Table3DDto>();
+    var tablesList = ViewBag.Tables3D as List<PublicTable3DDto> ?? new List<PublicTable3DDto>();
     var tablesJson = JsonSerializer.Serialize(tablesList, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
     var myReservations = ViewBag.MyReservations as List<TableReservation> ?? new List<TableReservation>();
     var highlightResId = ViewBag.HighlightResId as int?;
@@ -144,6 +144,9 @@
 
                     <!-- Khung 2D trực quan -->
                     <div id="resWrap2D" style="display: none;" class="p-2">
+                        <div id="webglFallbackAlert" class="alert alert-info py-2 px-3 small mb-2 d-none">
+                            <i class="bi bi-info-circle me-1"></i>Thiết bị đang dùng chế độ sơ đồ 2D (WebGL tắt hoặc tải chậm). Bạn vẫn có thể chọn bàn đầy đủ bằng chuột hoặc bàn phím.
+                        </div>
                         <div id="resGrid2DContainer" class="row g-2"></div>
                     </div>
                 </div>
@@ -158,11 +161,12 @@
                 </h2>
                 <form method="post" action="/reservation" id="reservationForm">
                     @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="IdempotencyToken" />
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-sm-7">
-                            <label asp-for="ReservedAtLocal" class="form-label fw-semibold small">
+                            <label for="resTimeInput" class="form-label fw-semibold small">
                                 1. Ngày &amp; Giờ đến quán *
                             </label>
                             <input asp-for="ReservedAtLocal" id="resTimeInput" type="datetime-local" class="form-control"
@@ -170,7 +174,7 @@
                             <span asp-validation-for="ReservedAtLocal" class="text-danger small"></span>
                         </div>
                         <div class="col-sm-5">
-                            <label asp-for="PartySize" class="form-label fw-semibold small">
+                            <label for="resPartySizeInput" class="form-label fw-semibold small">
                                 2. Số lượng khách *
                             </label>
                             <input asp-for="PartySize" id="resPartySizeInput" type="number" min="1" max="20" class="form-control" />
@@ -179,17 +183,16 @@
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="TableId" class="form-label fw-semibold small">
+                        <label for="resTableSelect" class="form-label fw-semibold small">
                             3. Bàn đã chọn trên sơ đồ *
                         </label>
                         <select asp-for="TableId" class="form-select" id="resTableSelect">
-                            <option value="">-- Click bàn màu xanh trên sơ đồ 3D hoặc chọn tại đây --</option>
+                            <option value="">-- Click bàn màu xanh trên sơ đồ hoặc chọn tại đây --</option>
                             @foreach (var t in tablesList)
                             {
                                 var isAvail = t.Status == TableStatus.Available;
-                                var extraInfo = !string.IsNullOrWhiteSpace(t.UpcomingReservationInfo) ? $" - {t.UpcomingReservationInfo}" : "";
                                 <option value="@t.Id" disabled="@(!isAvail)">
-                                    @t.Code – @t.Zone (@t.Capacity ghế) [@t.StatusText@extraInfo]
+                                    @t.Code – @t.Zone (@t.Capacity ghế) [@t.StatusText]
                                 </option>
                             }
                         </select>
@@ -237,15 +240,26 @@
 
 @section Scripts {
     <script type="module">
-        import { initFloorPlan3D } from '/js/three-floorplan.js';
-
         let currentTables = @Html.Raw(tablesJson);
+        let activeZone = 'ALL';
+        const initialSelectedId = @(Model.TableId > 0 ? Model.TableId.ToString() : "null");
         const selectEl = document.getElementById('resTableSelect');
         const timeInput = document.getElementById('resTimeInput');
-        const partyInput = document.getElementById('resPartySizeInput');
         const slotLabel = document.getElementById('liveSlotLabel');
         const previewEl = document.getElementById('selectedTablePreview');
         const grid2DContainer = document.getElementById('resGrid2DContainer');
+        const btn3D = document.getElementById('btnResMode3D');
+        const btn2D = document.getElementById('btnResMode2D');
+        const wrap3D = document.getElementById('resWrap3D');
+        const wrap2D = document.getElementById('resWrap2D');
+        const webglAlert = document.getElementById('webglFallbackAlert');
+        let floor = null;
+        let floorInitStarted = false;
+
+        function getFilteredTables() {
+            if (!activeZone || activeZone === 'ALL') return currentTables;
+            return currentTables.filter(t => t.zone === activeZone);
+        }
 
         function updateSelectedBanner(tbl) {
             if (!previewEl) return;
@@ -264,38 +278,45 @@
                 </div>`;
         }
 
-        const floor = initFloorPlan3D({
-            containerId: 'resFloor3D',
-            tooltipId: 'resFloorTooltip',
-            tables: currentTables,
-            editable: false,
-            onlySelectAvailable: true,
-            onSelectTable: (tbl) => {
-                if (selectEl) selectEl.value = String(tbl.id);
-                updateSelectedBanner(tbl);
-                render2DGrid();
-            }
-        });
+        function activate3DMode() {
+            btn3D?.classList.add('active', 'btn-dark');
+            btn3D?.classList.remove('btn-outline-dark');
+            btn2D?.classList.remove('active', 'btn-dark');
+            btn2D?.classList.add('btn-outline-dark');
+            if (wrap3D) wrap3D.style.display = 'block';
+            if (wrap2D) wrap2D.style.display = 'none';
+            if (!floorInitStarted) startFloor3D();
+        }
+
+        function activate2DMode(isFallback = false) {
+            btn2D?.classList.add('active', 'btn-dark');
+            btn2D?.classList.remove('btn-outline-dark');
+            btn3D?.classList.remove('active', 'btn-dark');
+            btn3D?.classList.add('btn-outline-dark');
+            if (wrap2D) wrap2D.style.display = 'block';
+            if (wrap3D) wrap3D.style.display = 'none';
+            if (isFallback && webglAlert) webglAlert.classList.remove('d-none');
+            render2DGrid();
+        }
 
         function render2DGrid() {
             if (!grid2DContainer) return;
+            const visibleTables = getFilteredTables();
             const selectedId = parseInt(selectEl?.value || '0', 10);
-            grid2DContainer.innerHTML = currentTables.map(t => {
+            grid2DContainer.innerHTML = visibleTables.map(t => {
                 const isAvail = t.status === 0;
                 const isSelected = t.id === selectedId;
                 const borderCol = isSelected ? '#FBBF24' : (t.status === 0 ? '#10B981' : (t.status === 1 ? '#F59E0B' : '#3B82F6'));
                 const bgClass = isSelected ? 'bg-warning bg-opacity-10' : 'bg-white';
-                const extra = t.upcomingReservationInfo ? `<div class="small text-primary mt-1"><i class="bi bi-clock me-1"></i>${t.upcomingReservationInfo}</div>` : '';
                 return `
                     <div class="col-6 col-sm-4">
                         <button type="button" class="btn w-100 text-start p-2 rounded-3 ${bgClass} shadow-sm res-card-2d"
-                                data-id="${t.id}" style="border: 2px solid ${borderCol};" ${!isAvail ? 'disabled' : ''}>
+                                data-id="${t.id}" aria-pressed="${isSelected}" style="border: 2px solid ${borderCol};" ${!isAvail ? 'disabled' : ''}>
                             <div class="d-flex justify-content-between align-items-center">
                                 <strong class="text-dark">${t.code}</strong>
                                 <span class="badge" style="background:${borderCol};">${t.statusText}</span>
                             </div>
                             <div class="small text-muted">${t.zone} • ${t.capacity} ghế</div>
-                            ${extra}
                         </button>
                     </div>`;
             }).join('');
@@ -325,19 +346,20 @@
 
             if (selectEl) {
                 const currentVal = selectEl.value;
-                selectEl.innerHTML = '<option value="">-- Click bàn màu xanh trên sơ đồ 3D hoặc chọn tại đây --</option>';
-                currentTables.forEach(t => {
+                const visibleTables = getFilteredTables();
+                selectEl.innerHTML = '<option value="">-- Click bàn màu xanh trên sơ đồ hoặc chọn tại đây --</option>';
+                visibleTables.forEach(t => {
                     const opt = document.createElement('option');
                     opt.value = String(t.id);
                     opt.disabled = t.status !== 0;
-                    const extra = t.upcomingReservationInfo ? ` - ${t.upcomingReservationInfo}` : '';
-                    opt.textContent = `${t.code} – ${t.zone} (${t.capacity} ghế) [${t.statusText}${extra}]`;
+                    opt.textContent = `${t.code} – ${t.zone} (${t.capacity} ghế) [${t.statusText}]`;
                     selectEl.appendChild(opt);
                 });
 
-                const stillAvail = currentTables.find(x => String(x.id) === currentVal && x.status === 0);
-                if (stillAvail) {
-                    selectEl.value = currentVal;
+                const stillAvail = visibleTables.find(x => String(x.id) === currentVal && x.status === 0)
+                    || currentTables.find(x => String(x.id) === currentVal && x.status === 0);
+                if (stillAvail && visibleTables.some(x => x.id === stillAvail.id)) {
+                    selectEl.value = String(stillAvail.id);
                     updateSelectedBanner(stillAvail);
                 } else {
                     selectEl.value = '';
@@ -345,6 +367,34 @@
                 }
             }
             render2DGrid();
+        }
+
+        async function startFloor3D() {
+            if (floorInitStarted) return;
+            floorInitStarted = true;
+            try {
+                const { initFloorPlan3D } = await import('/js/three-floorplan.js');
+                floor = initFloorPlan3D({
+                    containerId: 'resFloor3D',
+                    tooltipId: 'resFloorTooltip',
+                    tables: currentTables,
+                    editable: false,
+                    onlySelectAvailable: true,
+                    initialSelectedId: initialSelectedId,
+                    onSelectTable: (tbl) => {
+                        if (selectEl) selectEl.value = String(tbl.id);
+                        updateSelectedBanner(tbl);
+                        render2DGrid();
+                    }
+                });
+                if (!floor) {
+                    activate2DMode(true);
+                } else if (activeZone !== 'ALL') {
+                    floor.focusZone(activeZone);
+                }
+            } catch (_) {
+                activate2DMode(true);
+            }
         }
 
         async function fetchTablesBySelectedTime() {
@@ -399,33 +449,36 @@
         });
 
         document.querySelectorAll('[data-res-zone]').forEach(btn => {
-            btn.addEventListener('click', () => floor?.focusZone(btn.dataset.resZone));
+            btn.addEventListener('click', () => {
+                activeZone = btn.dataset.resZone || 'ALL';
+                document.querySelectorAll('[data-res-zone]').forEach(b => {
+                    const isAct = (b.dataset.resZone || 'ALL') === activeZone;
+                    b.classList.toggle('btn-coffee', isAct);
+                    b.classList.toggle('btn-outline-coffee', !isAct);
+                });
+                floor?.focusZone(activeZone);
+                refreshDropdownAndCounters();
+            });
         });
 
-        const btn3D = document.getElementById('btnResMode3D');
-        const btn2D = document.getElementById('btnResMode2D');
-        const wrap3D = document.getElementById('resWrap3D');
-        const wrap2D = document.getElementById('resWrap2D');
+        btn3D?.addEventListener('click', activate3DMode);
+        btn2D?.addEventListener('click', () => activate2DMode(false));
 
-        btn3D?.addEventListener('click', () => {
-            btn3D.classList.add('active', 'btn-dark');
-            btn3D.classList.remove('btn-outline-dark');
-            btn2D.classList.remove('active', 'btn-dark');
-            btn2D.classList.add('btn-outline-dark');
-            wrap3D.style.display = 'block';
-            wrap2D.style.display = 'none';
-        });
-
-        btn2D?.addEventListener('click', () => {
-            btn2D.classList.add('active', 'btn-dark');
-            btn2D.classList.remove('btn-outline-dark');
-            btn3D.classList.remove('active', 'btn-dark');
-            btn3D.classList.add('btn-outline-dark');
-            wrap2D.style.display = 'block';
-            wrap3D.style.display = 'none';
-            render2DGrid();
-        });
-
+        if (initialSelectedId) {
+            const preselected = currentTables.find(x => x.id === initialSelectedId && x.status === 0);
+            if (preselected) {
+                if (selectEl) selectEl.value = String(preselected.id);
+                updateSelectedBanner(preselected);
+            }
+        }
         render2DGrid();
+
+        window.DatMocRealtime?.onTableChanged(() => fetchTablesBySelectedTime());
+
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(() => startFloor3D(), { timeout: 1000 });
+        } else {
+            window.addEventListener('load', () => setTimeout(startFloor3D, 120), { once: true });
+        }
     </script>
 }

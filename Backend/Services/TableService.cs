@@ -12,6 +12,7 @@ namespace CoffeeShop.Services;
 public interface ITableService
 {
     Task<List<Table3DDto>> GetTablesFor3DAsync(string? zone = null, DateTime? targetTimeUtc = null);
+    Task<List<PublicTable3DDto>> GetPublicTablesFor3DAsync(string? zone = null, DateTime? targetTimeUtc = null);
     Task<(bool HasConflict, string? ConflictMessage)> CheckReservationConflictAsync(int tableId, DateTime reservedAtUtc, int? excludeReservationId = null);
     Task<Order?> GetOpenOrderByTableAsync(int tableId);
     Task<(bool Success, string? ErrorMessage)> ChangeTableStatusAsync(int tableId, TableStatus newStatus, string actorName);
@@ -130,6 +131,22 @@ public class TableService : ITableService
         }
 
         return result;
+    }
+
+    public async Task<List<PublicTable3DDto>> GetPublicTablesFor3DAsync(string? zone = null, DateTime? targetTimeUtc = null)
+    {
+        var full = await GetTablesFor3DAsync(zone, targetTimeUtc);
+        return full.Select(t => new PublicTable3DDto
+        {
+            Id = t.Id,
+            Code = t.Code,
+            Zone = t.Zone,
+            Capacity = t.Capacity,
+            Status = t.Status,
+            StatusText = t.StatusText,
+            PosX = t.PosX,
+            PosY = t.PosY
+        }).ToList();
     }
 
     public async Task<(bool HasConflict, string? ConflictMessage)> CheckReservationConflictAsync(

@@ -15,6 +15,8 @@
     <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} – {store.ShopName}" : store.ShopName)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://qr.sepay.vn" crossorigin />
+    <link rel="preconnect" href="https://img.vietqr.io" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
@@ -229,7 +231,7 @@
                     <i class="bi bi-cpu-fill text-warning"></i>
                     <div>
                         <strong class="d-block small lh-1">Trợ lý AI @store.ShopName</strong>
-                        <small class="text-white-50" style="font-size: 0.7rem;">ML.NET SdcaMaximumEntropy</small>
+                        <small class="text-white-50" style="font-size: 0.7rem;">Tư vấn món &amp; đặt bàn nhanh</small>
                     </div>
                 </div>
                 <button type="button" id="aiChatCloseBtn" class="btn-close btn-close-white btn-sm" aria-label="Đóng chat"></button>
@@ -292,7 +294,7 @@
 
                 const loadingEl = document.createElement('div');
                 loadingEl.className = 'ai-msg-bot text-muted';
-                loadingEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang phân tích bằng ML.NET...';
+                loadingEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tìm gợi ý...';
                 msgs.appendChild(loadingEl);
                 msgs.scrollTop = msgs.scrollHeight;
 
@@ -327,14 +329,10 @@
                             `<button type="button" class="ai-chip" data-ai-q="${esc(c)}">${esc(c)}</button>`).join('') + '</div>';
                     }
 
-                    const pct = Math.round((Number(data.confidence) || 0) * 100);
                     botEl.innerHTML = `
                         <div>${formatMd(data.reply)}</div>
                         ${sugHtml}
-                        ${chipHtml}
-                        <div class="text-muted mt-1" style="font-size:0.68rem;">
-                            <i class="bi bi-cpu me-1"></i>Intent: <code>${esc(data.intent)}</code> • ${pct}%
-                        </div>`;
+                        ${chipHtml}`;
                     msgs.appendChild(botEl);
                 } catch (_) {
                     loadingEl.textContent = 'Xin lỗi, trợ lý AI tạm thời bận. Anh thử lại nhé!';

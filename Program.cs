@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using CoffeeShop.Authorization;
 using CoffeeShop.Data;
 using CoffeeShop.Data.Seed;
+using CoffeeShop.Helpers;
 using CoffeeShop.Hubs;
 using CoffeeShop.Models.Entities;
 using CoffeeShop.Services;
@@ -184,7 +185,19 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSignalR();
-builder.Services.AddControllersWithViews();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    ForwardedHeadersConfigurator.Configure(options, builder.Configuration));
+builder.Services.AddControllersWithViews(options =>
+{
+    var mp = options.ModelBindingMessageProvider;
+    mp.SetValueMustNotBeNullAccessor(value => $"Giá trị '{value}' không hợp lệ cho trường này.");
+    mp.SetValueIsInvalidAccessor(value => $"Giá trị '{value}' không hợp lệ.");
+    mp.SetValueMustBeANumberAccessor(name => $"Trường {name} phải là một số hợp lệ.");
+    mp.SetMissingBindRequiredValueAccessor(name => $"Thiếu giá trị bắt buộc cho trường {name}.");
+    mp.SetMissingKeyOrValueAccessor(() => "Vui lòng nhập đầy đủ thông tin bắt buộc.");
+    mp.SetAttemptedValueIsInvalidAccessor((value, name) => $"Giá trị '{value}' không hợp lệ cho {name}.");
+    mp.SetUnknownValueIsInvalidAccessor(name => $"Giá trị đã nhập không hợp lệ cho {name}.");
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -238,6 +251,9 @@ builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddSingleton<IMlPredictionService, MlPredictionService>();
 
 var app = builder.Build();
+
+// Cấu hình Proxy ForwardedHeaders trước toàn bộ middleware để nhận đúng HTTPS sau Reverse Proxy (Render)
+app.UseForwardedHeaders();
 
 // 8. Trang lỗi thân thiện cho Web (403/404/500) và trả JSON chuẩn cho /api
 app.UseExceptionHandler(errorApp =>

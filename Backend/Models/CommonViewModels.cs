@@ -245,6 +245,18 @@ public class CreateOrderRequestDto
     public List<OrderRequestLineDto> Lines { get; set; } = new();
 }
 
+public class PublicTable3DDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Zone { get; set; } = string.Empty;
+    public int Capacity { get; set; }
+    public TableStatus Status { get; set; }
+    public string StatusText { get; set; } = string.Empty;
+    public double PosX { get; set; }
+    public double PosY { get; set; }
+}
+
 public class Table3DDto
 {
     public int Id { get; set; }

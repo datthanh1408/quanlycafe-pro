@@ -137,6 +137,16 @@
             callbacks.onTableChanged.forEach(fn => fn(payload));
         });
 
+        connection.on("StaffReservationCreated", (payload) => {
+            playGentleChime();
+            window.DatMocRealtime.showToast(
+                `Đặt bàn mới: ${payload?.reservationCode || ""}`,
+                `${payload?.customerName || "Khách"} • Bàn ${payload?.tableCode || ""} lúc ${payload?.reservedAt || ""}`,
+                "primary"
+            );
+            callbacks.onTableChanged.forEach(fn => fn(payload));
+        });
+
         connection.on("OrderPaid", (payload) => {
             playGentleChime();
             const amt = payload?.paidAmount != null

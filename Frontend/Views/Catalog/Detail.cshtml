@@ -211,7 +211,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
                 <span class="badge bg-cream text-coffee border mb-1">
-                    <i class="bi bi-cpu-fill me-1"></i>AI • ML.NET Matrix Factorization
+                    <i class="bi bi-stars me-1"></i>Gợi ý phù hợp cho bạn
                 </span>
                 <h2 class="h4 fw-bold font-display mb-0">Khách thường gọi kèm cùng món này</h2>
             </div>
@@ -339,15 +339,12 @@
                 const data = await res.json();
                 if (!data.items || data.items.length === 0) return;
 
-                if (meta) meta.textContent = data.algorithm || 'ML.NET Recommender';
+                if (meta) meta.textContent = 'Gợi ý theo thói quen chọn món';
                 grid.innerHTML = data.items.map(item => `
                     <div class="col-6 col-lg-3">
                         <a href="/product/${item.productId}" class="app-card text-decoration-none text-dark d-flex flex-column h-100 overflow-hidden">
                             <div class="product-card-img-wrap">
                                 <img src="${esc(item.imageUrl)}" alt="${esc(item.name)}" loading="lazy" />
-                                <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
-                                    <i class="bi bi-stars text-warning me-1"></i>${Number(item.score).toFixed(2)}
-                                </span>
                             </div>
                             <div class="p-3 d-flex flex-column flex-grow-1 justify-content-between">
                                 <div>

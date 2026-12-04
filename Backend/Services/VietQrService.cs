@@ -8,6 +8,7 @@ namespace CoffeeShop.Services;
 public class VietQrPayloadDto
 {
     public string QrImageUrl { get; set; } = string.Empty;
+    public string AlternateQrImageUrl { get; set; } = string.Empty;
     public string FallbackSvgDataUri { get; set; } = string.Empty;
     public string StaticShopQrUrl { get; set; } = "/images/vietinbank-qr.jpg";
     public string BankCode { get; set; } = "ICB";
@@ -67,9 +68,11 @@ public class VietQrService : IVietQrService
         var encodedInfo = Uri.EscapeDataString(content);
         var encodedHolder = Uri.EscapeDataString(accountHolder);
 
-        var qrUrl = store.UseSePayQr
-            ? $"https://qr.sepay.vn/img?acc={Uri.EscapeDataString(accountNo)}&bank={Uri.EscapeDataString(bankCode)}&amount={amountStr}&des={encodedInfo}&template=compact"
-            : $"https://img.vietqr.io/image/{bankCode}-{accountNo}-compact2.png?amount={amountStr}&addInfo={encodedInfo}&accountName={encodedHolder}";
+        var sepayUrl = $"https://qr.sepay.vn/img?acc={Uri.EscapeDataString(accountNo)}&bank={Uri.EscapeDataString(bankCode)}&amount={amountStr}&des={encodedInfo}&template=compact";
+        var vietQrUrl = $"https://img.vietqr.io/image/{bankCode}-{accountNo}-compact2.png?amount={amountStr}&addInfo={encodedInfo}&accountName={encodedHolder}";
+
+        var qrUrl = store.UseSePayQr ? sepayUrl : vietQrUrl;
+        var altQrUrl = store.UseSePayQr ? vietQrUrl : sepayUrl;
 
         var fallbackSvg = BuildDeterministicQrSvgDataUri(
             seedText: $"VIETQR|{bankCode}|{accountNo}|{amountStr}|{content}",
@@ -79,6 +82,7 @@ public class VietQrService : IVietQrService
         return new VietQrPayloadDto
         {
             QrImageUrl = qrUrl,
+            AlternateQrImageUrl = altQrUrl,
             FallbackSvgDataUri = fallbackSvg,
             StaticShopQrUrl = !string.IsNullOrWhiteSpace(store.QrImageUrl) ? store.QrImageUrl : "/images/vietinbank-qr.jpg",
             BankCode = bankCode,

@@ -30,20 +30,13 @@ public class TablesApiController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTables([FromQuery] string? zone = null)
     {
-        var list = await _tableService.GetTablesFor3DAsync(zone);
         bool isStaffOrAdmin = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff);
-        if (!isStaffOrAdmin)
+        if (isStaffOrAdmin)
         {
-            foreach (var t in list)
-            {
-                t.ActiveOrderId = null;
-                t.ActiveOrderCode = null;
-                t.ActiveOrderTotal = null;
-                t.UpcomingReservationInfo = t.Status == TableStatus.Reserved ? "Đã có lịch đặt trước" : null;
-            }
+            return Ok(await _tableService.GetTablesFor3DAsync(zone));
         }
 
-        return Ok(list);
+        return Ok(await _tableService.GetPublicTablesFor3DAsync(zone));
     }
 
     [HttpPost("reservations")]

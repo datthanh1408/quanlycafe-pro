@@ -72,28 +72,15 @@ public class RealtimeApiController : ControllerBase
             targetUtc = DateTime.SpecifyKind(parsedLocal.AddHours(-7), DateTimeKind.Utc);
         }
 
-        var list = await _tableService.GetTablesFor3DAsync(zone, targetUtc);
-
         bool isStaffOrAdmin = User.IsInRole("Admin") || User.IsInRole("Staff");
-        if (!isStaffOrAdmin)
+        if (isStaffOrAdmin)
         {
-            foreach (var t in list)
-            {
-                t.ActiveOrderId = null;
-                t.ActiveOrderCode = null;
-                t.ActiveOrderTotal = null;
-                if (t.Status == TableStatus.Reserved && !string.IsNullOrWhiteSpace(t.UpcomingReservationInfo))
-                {
-                    // Giữ khung giờ đặt cho khách thấy trực quan nhưng ẩn tên khách khác
-                    var idx = t.UpcomingReservationInfo.IndexOf('(');
-                    t.UpcomingReservationInfo = idx >= 0
-                        ? $"Đã có khách đặt trước {t.UpcomingReservationInfo[idx..]}"
-                        : "Đã có lịch đặt trước ở khung giờ này";
-                }
-            }
+            var internalList = await _tableService.GetTablesFor3DAsync(zone, targetUtc);
+            return Ok(internalList);
         }
 
-        return Ok(list);
+        var publicList = await _tableService.GetPublicTablesFor3DAsync(zone, targetUtc);
+        return Ok(publicList);
     }
 
     [HttpGet("/api/payment/vietqr")]

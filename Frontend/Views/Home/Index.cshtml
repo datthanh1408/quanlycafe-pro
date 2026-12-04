@@ -50,9 +50,9 @@
                             <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="Tầng 2">Tầng 2</button>
                             <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="Sân vườn">Sân vườn</button>
                         </div>
-                        <a href="/reservation" class="btn btn-sm btn-warning text-dark fw-semibold interactive-pill">
-                            <i class="bi bi-calendar2-check-fill me-1"></i> Đặt bàn ngay
-                        </a>
+                        <span class="badge bg-dark bg-opacity-75 border border-secondary px-2 py-1 small fw-normal">
+                            <i class="bi bi-box me-1 text-warning"></i>Sơ đồ 3D tương tác
+                        </span>
                     </div>
 
                     <div class="three-canvas-overlay bottom-0 start-0 end-0 p-2 px-3 d-flex justify-content-between align-items-center small text-white-50" style="background: linear-gradient(transparent, rgba(0,0,0,0.65));">
@@ -151,9 +151,20 @@
                                     </p>
                                     <small class="text-secondary"><i class="bi bi-calendar-event me-1"></i>HSD: @FormatHelper.DateTimeVn(promo.EndAt, "dd/MM/yyyy")</small>
                                 </div>
-                                <button type="button" class="btn btn-outline-coffee btn-sm" onclick="navigator.clipboard?.writeText('@promo.Code'); window.DatMocRealtime?.showToast('Đã sao chép mã', 'Mã @promo.Code đã lưu vào bộ nhớ tạm!', 'success');">
-                                    <i class="bi bi-clipboard-check me-1"></i> Sao chép
-                                </button>
+                                <div class="text-end">
+                                    <button type="button" class="btn btn-outline-coffee btn-sm"
+                                            onclick="window.copyPromoCode('@promo.Code', this)">
+                                        <i class="bi bi-clipboard me-1"></i> Sao chép
+                                    </button>
+                                    <div class="promo-manual-copy mt-2 d-none" style="max-width: 170px;">
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" readonly class="form-control font-monospace fw-bold text-center"
+                                                   value="@promo.Code" aria-label="Mã ưu đãi @promo.Code"
+                                                   onclick="this.select()" />
+                                        </div>
+                                        <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Chọn mã và nhấn Ctrl+C để sao chép</small>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -199,23 +210,105 @@
 </section>
 
 @section Scripts {
-    <script type="module">
-        import { initFloorPlan3D } from '/js/three-floorplan.js';
+    <script>
+        window.copyPromoCode = async function (code, btn) {
+            const wrapper = btn?.closest('.text-end');
+            const fallbackBox = wrapper?.querySelector('.promo-manual-copy');
+            const fallbackInput = fallbackBox?.querySelector('input');
 
-        const tablesData = @Html.Raw(tablesJson);
-        const hero3D = initFloorPlan3D({
-            containerId: 'heroCafe3DStage',
-            tooltipId: 'heroFloorTooltip',
-            tables: tablesData,
-            editable: false,
-            onlySelectAvailable: false,
-            onSelectTable: (tbl) => {
-                window.location.href = '/reservation?tableId=' + tbl.id;
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    await navigator.clipboard.writeText(code);
+                    if (fallbackBox) fallbackBox.classList.add('d-none');
+                    if (btn) {
+                        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Đã sao chép';
+                        btn.classList.remove('btn-outline-coffee');
+                        btn.classList.add('btn-success');
+                    }
+                    window.DatMocRealtime?.showToast('Đã sao chép mã', `Mã ${code} đã lưu vào bộ nhớ tạm!`, 'success');
+                    return;
+                } catch (_) {
+                    // Trình duyệt từ chối quyền clipboard -> chuyển sang hiển thị ô chọn thủ công
+                }
             }
-        });
+
+            if (fallbackBox && fallbackInput) {
+                fallbackBox.classList.remove('d-none');
+                fallbackInput.focus();
+                fallbackInput.select();
+            }
+            window.DatMocRealtime?.showToast(
+                'Không thể tự động sao chép',
+                `Trình duyệt chặn clipboard. Vui lòng bôi đen mã ${code} bên dưới và nhấn Ctrl+C để sao chép thủ công.`,
+                'warning'
+            );
+        };
+    </script>
+    <script type="module">
+        const tablesData = @Html.Raw(tablesJson);
+        const stageEl = document.getElementById('heroCafe3DStage');
+        let hero3D = null;
+        let floorInitStarted = false;
+
+        function renderHero3DFallback() {
+            if (!stageEl || stageEl.querySelector('.webgl-fallback-box')) return;
+            const box = document.createElement('div');
+            box.className = 'webgl-fallback-box d-flex flex-column align-items-center justify-content-center text-center h-100 p-4 text-white';
+            box.style.minHeight = '320px';
+            box.innerHTML = `
+                <i class="bi bi-grid-3x3-gap fs-1 text-warning mb-2"></i>
+                <p class="fw-semibold mb-1">Không gian bàn sẵn sàng đặt chỗ</p>
+                <p class="small text-white-50 mb-3">Thiết bị hiện đang tắt tăng tốc đồ họa 3D. Bạn vẫn có thể xem sơ đồ 2D và chọn bàn đầy đủ.</p>
+                <a href="/reservation" class="btn btn-warning btn-sm fw-semibold px-3">Mở danh sách &amp; sơ đồ bàn</a>`;
+            stageEl.appendChild(box);
+        }
+
+        async function startHero3D() {
+            if (floorInitStarted || !stageEl) return;
+            floorInitStarted = true;
+            try {
+                const { initFloorPlan3D } = await import('/js/three-floorplan.js');
+                hero3D = initFloorPlan3D({
+                    containerId: 'heroCafe3DStage',
+                    tooltipId: 'heroFloorTooltip',
+                    tables: tablesData,
+                    editable: false,
+                    onlySelectAvailable: false,
+                    onSelectTable: (tbl) => {
+                        window.location.href = '/reservation?tableId=' + tbl.id;
+                    }
+                });
+                if (!hero3D) {
+                    renderHero3DFallback();
+                }
+            } catch (_) {
+                renderHero3DFallback();
+            }
+        }
+
+        function scheduleHero3D() {
+            if ('requestIdleCallback' in window) {
+                window.requestIdleCallback(() => startHero3D(), { timeout: 1200 });
+            } else {
+                setTimeout(startHero3D, 250);
+            }
+        }
+
+        if (stageEl && 'IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+                if (entries.some(e => e.isIntersecting)) {
+                    observer.disconnect();
+                    scheduleHero3D();
+                }
+            }, { rootMargin: '120px' });
+            observer.observe(stageEl);
+        } else {
+            window.addEventListener('load', scheduleHero3D, { once: true });
+        }
 
         document.querySelectorAll('[data-zone-cam]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
+                if (!floorInitStarted) await startHero3D();
                 hero3D?.focusZone(btn.dataset.zoneCam);
             });
         });

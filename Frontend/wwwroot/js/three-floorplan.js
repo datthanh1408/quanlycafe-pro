@@ -21,27 +21,46 @@ export function initFloorPlan3D(options) {
     const tooltip = tooltipId ? document.getElementById(tooltipId) : null;
     if (!container) return null;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x16120f);
-    scene.fog = new THREE.FogExp2(0x16120f, 0.015);
+    let scene, camera, renderer, controls;
+    try {
+        const probeCanvas = document.createElement('canvas');
+        const hasGl = !!(window.WebGLRenderingContext &&
+            (probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl') || probeCanvas.getContext('experimental-webgl')));
+        if (!hasGl) throw new Error('WebGL unavailable');
 
-    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
-    camera.position.set(0, 14.2, 14.0);
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x16120f);
+        scene.fog = new THREE.FogExp2(0x16120f, 0.015);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(renderer.domElement);
+        const width = container.clientWidth || 640;
+        const height = container.clientHeight || 360;
+        camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+        camera.position.set(0, 14.2, 14.0);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.maxPolarAngle = Math.PI / 2.15;
-    controls.minDistance = 4.5;
-    controls.maxDistance = 28;
-    controls.target.set(0, 0, 1.0);
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.maxPolarAngle = Math.PI / 2.15;
+        controls.minDistance = 4.5;
+        controls.maxDistance = 28;
+        controls.target.set(0, 0, 1.0);
+    } catch (_) {
+        if (!container.querySelector('.webgl-fallback-notice') && !container.querySelector('.webgl-fallback-box')) {
+            const notice = document.createElement('div');
+            notice.className = 'webgl-fallback-notice d-flex flex-column align-items-center justify-content-center h-100 p-4 text-center text-white';
+            notice.style.minHeight = '240px';
+            notice.innerHTML = '<i class="bi bi-grid-3x3-gap-fill fs-2 text-warning mb-2"></i><div class="fw-semibold mb-1">Thiết bị không bật tăng tốc 3D (WebGL)</div><div class="small text-white-50">Bạn vẫn có thể xem trạng thái và chọn bàn đầy đủ ở chế độ Sơ đồ 2D hoặc danh sách chọn bàn.</div>';
+            container.appendChild(notice);
+        }
+        return null;
+    }
 
     // 1. Hệ thống ánh sáng Cafe ấm cúng (Warm Specialty Coffee Ambiance)
     scene.add(new THREE.AmbientLight(0xfff4e6, 0.85));

@@ -2,7 +2,7 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Giới thiệu thương hiệu";
-    var tablesJson = JsonSerializer.Serialize(ViewBag.Tables3D ?? new List<Table3DDto>(), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+    var tablesJson = JsonSerializer.Serialize(ViewBag.Tables3D ?? new List<PublicTable3DDto>(), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 }
 
 <div class="container py-5">

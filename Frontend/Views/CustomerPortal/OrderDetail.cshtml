@@ -1,11 +1,9 @@
 @model Order
 @inject CoffeeShop.Services.IVietQrService VietQrService
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewData["Title"] = $"Đơn hàng {Model.Code}";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
     var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
-    bool allowDevSimulate = Configuration.GetValue<bool>("SePay:AllowDevSimulate");
     var steps = Model.OrderType == OrderType.Delivery
         ? new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Delivering, OrderStatus.Completed }
         : new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Completed };
@@ -127,24 +125,27 @@
                         <div class="small fw-bold text-primary mb-1">
                             <i class="bi bi-qr-code-scan me-1"></i>Quét VietQR Thanh Toán Tự Động
                         </div>
-                        <img src="@qrPayload.QrImageUrl"
-                             onerror="this.onerror=null; this.src='@qrPayload.FallbackSvgDataUri';"
-                             alt="VietQR @Model.Code"
-                             class="img-fluid rounded border bg-white p-1 mb-2"
-                             style="max-height: 200px;" />
+                        <div class="mx-auto mb-2 position-relative rounded border bg-white p-1 d-flex align-items-center justify-content-center" style="width: 200px; height: 200px;">
+                            <div id="detailQrSkeleton" class="d-flex flex-column align-items-center justify-content-center text-muted small">
+                                <span class="spinner-border spinner-border-sm text-primary mb-1" role="status" aria-hidden="true"></span>
+                                <span>Đang tải QR...</span>
+                            </div>
+                            <img id="detailOrderQrImg"
+                                 src="@qrPayload.QrImageUrl"
+                                 data-alt-src="@qrPayload.AlternateQrImageUrl"
+                                 data-static-src="@qrPayload.StaticShopQrUrl"
+                                 alt="VietQR @Model.Code"
+                                 fetchpriority="high"
+                                 decoding="async"
+                                 class="w-100 h-100 d-none"
+                                 style="object-fit: contain;" />
+                        </div>
                         <div class="small text-muted">@qrPayload.BankName • <strong>@qrPayload.AccountNumber</strong></div>
                         <div class="small mb-2">Nội dung CK: <strong class="badge bg-dark font-monospace">@qrPayload.TransferContent</strong></div>
-                        <div class="small text-primary fw-semibold mb-2">
+                        <div class="small text-primary fw-semibold mb-1">
                             <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
                             Đang chờ tự động xác nhận (SePay)...
                         </div>
-                        @if (allowDevSimulate)
-                        {
-                            <button type="button" id="btnTrackQrPaid" class="btn btn-sm btn-outline-success fw-semibold w-100"
-                                    onclick="fetch('/api/payment/simulate-qr-paid', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({orderCode:'@Model.Code'})}).then(()=>location.reload())">
-                                <i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng nhận tiền (Dev)
-                            </button>
-                        }
                     </div>
                 }
 
@@ -215,6 +216,51 @@
                     handleRefresh('Thanh toán thành công', 'Hệ thống đã tự động xác nhận giao dịch chuyển khoản.', 'success');
                 }
             });
+
+            const qrImg = document.getElementById('detailOrderQrImg');
+            const qrSkeleton = document.getElementById('detailQrSkeleton');
+            if (qrImg) {
+                let stage = 0;
+                let failoverTimer = null;
+                const revealQr = () => {
+                    if (failoverTimer) {
+                        clearTimeout(failoverTimer);
+                        failoverTimer = null;
+                    }
+                    qrSkeleton?.classList.add('d-none');
+                    qrImg.classList.remove('d-none');
+                };
+                const switchFallback = () => {
+                    if (failoverTimer) {
+                        clearTimeout(failoverTimer);
+                        failoverTimer = null;
+                    }
+                    const altSrc = qrImg.dataset.altSrc;
+                    const staticSrc = qrImg.dataset.staticSrc;
+                    if (stage === 0 && altSrc && altSrc !== qrImg.src) {
+                        stage = 1;
+                        qrImg.src = altSrc;
+                        return;
+                    }
+                    if (stage <= 1 && staticSrc && qrImg.src !== staticSrc) {
+                        stage = 2;
+                        qrImg.src = staticSrc;
+                        return;
+                    }
+                    revealQr();
+                };
+                qrImg.addEventListener('load', () => {
+                    if (qrImg.naturalWidth > 0) revealQr();
+                });
+                qrImg.addEventListener('error', switchFallback);
+                if (qrImg.complete && qrImg.naturalWidth > 0) {
+                    revealQr();
+                } else {
+                    failoverTimer = setTimeout(() => {
+                        if (!qrImg.complete || qrImg.naturalWidth === 0) switchFallback();
+                    }, 3500);
+                }
+            }
 
             const isUnpaidActive = @((Model.PaymentStatus == PaymentStatus.Unpaid && Model.Status != OrderStatus.Cancelled) ? "true" : "false");
             if (isUnpaidActive) {

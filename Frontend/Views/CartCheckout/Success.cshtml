@@ -1,11 +1,9 @@
 @model Order
 @inject CoffeeShop.Services.IVietQrService VietQrService
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewData["Title"] = "Đặt hàng thành công & Thanh toán VietQR";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
     var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
-    bool allowDevSimulate = Configuration.GetValue<bool>("SePay:AllowDevSimulate");
 }
 
 <div class="container py-5">
@@ -51,11 +49,21 @@
                         <p class="small text-muted mb-2">
                             Mở ứng dụng Ngân hàng bất kỳ và quét mã bên dưới (đã tự động điền đúng số tiền &amp; nội dung):
                         </p>
-                        <img src="@qrPayload.QrImageUrl"
-                             onerror="this.onerror=null; this.src='@qrPayload.FallbackSvgDataUri';"
-                             alt="Mã VietQR @Model.Code"
-                             class="img-fluid rounded-3 border bg-white p-2 mb-2 shadow-sm"
-                             style="max-height: 250px;" />
+                        <div class="mx-auto mb-2 position-relative rounded-3 border bg-white p-2 shadow-sm d-flex align-items-center justify-content-center" style="width: 240px; height: 240px;">
+                            <div id="qrLoadingSkeleton" class="d-flex flex-column align-items-center justify-content-center text-muted small">
+                                <span class="spinner-border spinner-border-sm text-primary mb-2" role="status" aria-hidden="true"></span>
+                                <span>Đang tải mã QR...</span>
+                            </div>
+                            <img id="sePayOrderQrImg"
+                                 src="@qrPayload.QrImageUrl"
+                                 data-alt-src="@qrPayload.AlternateQrImageUrl"
+                                 data-static-src="@qrPayload.StaticShopQrUrl"
+                                 alt="Mã VietQR @Model.Code"
+                                 fetchpriority="high"
+                                 decoding="async"
+                                 class="w-100 h-100 d-none"
+                                 style="object-fit: contain;" />
+                        </div>
                         <div class="small bg-white rounded-3 p-2 border text-start mx-auto" style="max-width: 340px;">
                             <div class="d-flex justify-content-between">
                                 <span class="text-muted">Ngân hàng:</span>
@@ -80,16 +88,10 @@
                         </div>
 
                         <div class="mt-3">
-                            <div id="sepayWaitingState" class="small text-primary fw-semibold mb-2">
+                            <div id="sepayWaitingState" class="small text-primary fw-semibold mb-1">
                                 <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
                                 Đang chờ hệ thống tự động xác nhận chuyển khoản (SePay)...
                             </div>
-                            @if (allowDevSimulate)
-                            {
-                                <button type="button" id="btnSimulateQrPaid" data-order-code="@Model.Code" class="btn btn-outline-success btn-sm fw-semibold w-100 py-2">
-                                    <i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)
-                                </button>
-                            }
                             <div id="qrVerifyMsg" class="small mt-2"></div>
                         </div>
                     </div>
@@ -155,33 +157,56 @@
                 } catch (_) { }
             }
 
-            pollTimer = setInterval(checkPaymentStatus, 4000);
-
-            document.getElementById('btnSimulateQrPaid')?.addEventListener('click', async function () {
-                const btn = this;
-                const msgEl = document.getElementById('qrVerifyMsg');
-                btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang mô phỏng giao dịch...';
-
-                try {
-                    const res = await fetch('/api/payment/simulate-qr-paid', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ orderCode })
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        markAsPaidUi(data.message);
-                    } else {
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)';
-                        if (msgEl) msgEl.innerHTML = `<span class="text-danger">${data.message || 'Lỗi xác nhận'}</span>`;
+            const qrImg = document.getElementById('sePayOrderQrImg');
+            const qrSkeleton = document.getElementById('qrLoadingSkeleton');
+            if (qrImg) {
+                let stage = 0; // 0: primary (qr.sepay.vn), 1: alternate (img.vietqr.io), 2: static shop QR
+                let failoverTimer = null;
+                const revealQr = () => {
+                    if (failoverTimer) {
+                        clearTimeout(failoverTimer);
+                        failoverTimer = null;
                     }
-                } catch (e) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)';
+                    qrSkeleton?.classList.add('d-none');
+                    qrImg.classList.remove('d-none');
+                };
+                const switchFallback = () => {
+                    if (failoverTimer) {
+                        clearTimeout(failoverTimer);
+                        failoverTimer = null;
+                    }
+                    const altSrc = qrImg.dataset.altSrc;
+                    const staticSrc = qrImg.dataset.staticSrc;
+                    if (stage === 0 && altSrc && altSrc !== qrImg.src) {
+                        stage = 1;
+                        qrImg.src = altSrc;
+                        return;
+                    }
+                    if (stage <= 1 && staticSrc && qrImg.src !== staticSrc) {
+                        stage = 2;
+                        qrImg.src = staticSrc;
+                        return;
+                    }
+                    revealQr();
+                };
+
+                qrImg.addEventListener('load', () => {
+                    if (qrImg.naturalWidth > 0) revealQr();
+                });
+                qrImg.addEventListener('error', switchFallback);
+
+                if (qrImg.complete && qrImg.naturalWidth > 0) {
+                    revealQr();
+                } else {
+                    failoverTimer = setTimeout(() => {
+                        if (!qrImg.complete || qrImg.naturalWidth === 0) {
+                            switchFallback();
+                        }
+                    }, 3500);
                 }
-            });
+            }
+
+            pollTimer = setInterval(checkPaymentStatus, 4000);
         })();
     </script>
 }

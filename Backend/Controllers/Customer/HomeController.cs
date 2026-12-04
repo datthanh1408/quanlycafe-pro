@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoffeeShop.Data;
 using CoffeeShop.Helpers;
 using CoffeeShop.Hubs;
@@ -16,6 +17,9 @@ namespace CoffeeShop.Controllers;
 [AllowAnonymous]
 public class HomeController : Controller
 {
+    private const string ResTokenSessionKey = "LastReservationIdempotencyToken";
+    private static readonly SemaphoreSlim ReservationLock = new(1, 1);
+
     private readonly AppDbContext _db;
     private readonly ISettingService _settingService;
     private readonly ITableService _tableService;
@@ -83,12 +87,7 @@ public class HomeController : Controller
             .Take(4)
             .ToListAsync();
 
-        var tables3D = await _tableService.GetTablesFor3DAsync();
-        foreach (var t in tables3D)
-        {
-            t.ActiveOrderCode = null;
-            t.ActiveOrderTotal = null;
-        }
+        var tables3D = await _tableService.GetPublicTablesFor3DAsync();
 
         return View(new HomeIndexVm
         {
@@ -104,7 +103,7 @@ public class HomeController : Controller
     public async Task<IActionResult> About()
     {
         var store = await _settingService.GetStoreSettingsAsync();
-        ViewBag.Tables3D = await _tableService.GetTablesFor3DAsync();
+        ViewBag.Tables3D = await _tableService.GetPublicTablesFor3DAsync();
         return View(store);
     }
 
@@ -116,20 +115,22 @@ public class HomeController : Controller
     }
 
     [HttpGet("/reservation")]
-    public async Task<IActionResult> Reservation(string? lookupPhone = null, int? resId = null)
+    public async Task<IActionResult> Reservation(string? lookupPhone = null, int? resId = null, int? tableId = null)
     {
         var defaultLocal = FormatHelper.VnNow().AddHours(1);
         defaultLocal = new DateTime(defaultLocal.Year, defaultLocal.Month, defaultLocal.Day, defaultLocal.Hour, 0, 0);
         var defaultUtc = DateTime.SpecifyKind(defaultLocal.AddHours(-7), DateTimeKind.Utc);
 
-        var tables = await _tableService.GetTablesFor3DAsync(null, defaultUtc);
-        foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
+        var tables = await _tableService.GetPublicTablesFor3DAsync(null, defaultUtc);
         ViewBag.Tables3D = tables;
 
         var vm = new ReservationCreateVm
         {
             ReservedAtLocal = defaultLocal,
-            PartySize = 2
+            PartySize = 2,
+            TableId = (tableId.HasValue && tables.Any(t => t.Id == tableId.Value && t.Status == TableStatus.Available))
+                ? tableId.Value
+                : 0
         };
 
         if (User.Identity?.IsAuthenticated == true)
@@ -174,13 +175,31 @@ public class HomeController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reservation(ReservationCreateVm model)
     {
+        var lastToken = HttpContext.Session.GetString(ResTokenSessionKey);
+        if (!string.IsNullOrWhiteSpace(model.IdempotencyToken) && lastToken == model.IdempotencyToken)
+        {
+            var savedResId = HttpContext.Session.GetInt32("LastReservationId");
+            var savedPhone = HttpContext.Session.GetString("LastReservationPhone");
+            return RedirectToAction(nameof(Reservation), new { resId = savedResId, lookupPhone = savedPhone });
+        }
+
         var reservedUtc = DateTime.SpecifyKind(model.ReservedAtLocal.AddHours(-7), DateTimeKind.Utc);
-        var tables = await _tableService.GetTablesFor3DAsync(null, reservedUtc);
-        foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
+        var tables = await _tableService.GetPublicTablesFor3DAsync(null, reservedUtc);
         ViewBag.Tables3D = tables;
 
         if (!ModelState.IsValid)
             return View(model);
+
+        var store = await _settingService.GetStoreSettingsAsync();
+        var (openTime, closeTime) = ParseOpeningHours(store.OpeningHours);
+        var arrivalTime = model.ReservedAtLocal.TimeOfDay;
+        if (arrivalTime < openTime || arrivalTime > closeTime)
+        {
+            ModelState.AddModelError(
+                nameof(model.ReservedAtLocal),
+                $"Quán chỉ nhận đặt bàn trong khung giờ mở cửa ({openTime:hh\\:mm} – {closeTime:hh\\:mm}).");
+            return View(model);
+        }
 
         var table = await _db.CafeTables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == model.TableId && !t.IsDeleted && t.IsActive);
         if (table == null)
@@ -201,32 +220,52 @@ public class HomeController : Controller
             return View(model);
         }
 
-        var (hasConflict, conflictMsg) = await _tableService.CheckReservationConflictAsync(table.Id, reservedUtc);
-        if (hasConflict)
+        TableReservation newRes;
+        await ReservationLock.WaitAsync();
+        try
         {
-            ModelState.AddModelError(nameof(model.TableId), conflictMsg ?? "Bàn này đã có lịch đặt trong khung giờ bạn chọn.");
-            return View(model);
+            var (hasConflict, conflictMsg) = await _tableService.CheckReservationConflictAsync(table.Id, reservedUtc);
+            if (hasConflict)
+            {
+                ModelState.AddModelError(nameof(model.TableId), conflictMsg ?? "Bàn này đã có lịch đặt trong khung giờ bạn chọn.");
+                return View(model);
+            }
+
+            newRes = new TableReservation
+            {
+                TableId = table.Id,
+                CustomerName = FormatHelper.SanitizeNote(model.CustomerName, 120),
+                Phone = model.Phone.Trim(),
+                PartySize = model.PartySize,
+                ReservedAt = reservedUtc,
+                Status = ReservationStatus.Confirmed, // Tự động xác nhận giữ chỗ trên sơ đồ thực tế nếu khung giờ hợp lệ
+                Note = FormatHelper.SanitizeNote(model.Note, 200),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.TableReservations.Add(newRes);
+            await _db.SaveChangesAsync();
+        }
+        finally
+        {
+            ReservationLock.Release();
         }
 
-        var newRes = new TableReservation
+        if (!string.IsNullOrWhiteSpace(model.IdempotencyToken))
         {
-            TableId = table.Id,
-            CustomerName = FormatHelper.SanitizeNote(model.CustomerName, 120),
-            Phone = model.Phone.Trim(),
-            PartySize = model.PartySize,
-            ReservedAt = reservedUtc,
-            Status = ReservationStatus.Confirmed, // Tự động xác nhận giữ chỗ trên sơ đồ thực tế nếu khung giờ hợp lệ
-            Note = FormatHelper.SanitizeNote(model.Note, 200),
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _db.TableReservations.Add(newRes);
-        await _db.SaveChangesAsync();
-
+            HttpContext.Session.SetString(ResTokenSessionKey, model.IdempotencyToken);
+        }
         HttpContext.Session.SetInt32("LastReservationId", newRes.Id);
         HttpContext.Session.SetString("LastReservationPhone", newRes.Phone);
 
         await _hub.Clients.All.SendAsync("TableStatusChanged", new
+        {
+            tableId = table.Id,
+            reservationCreated = true,
+            tableCode = table.Code
+        });
+
+        await _hub.Clients.Group(OrderHub.StaffGroup).SendAsync("StaffReservationCreated", new
         {
             tableId = table.Id,
             reservationCreated = true,
@@ -238,5 +277,23 @@ public class HomeController : Controller
 
         TempData["ToastSuccess"] = $"Đặt bàn thành công! Mã vé: RES-{newRes.Id:D4} • Bàn {table.Code} ({table.Zone}) lúc {model.ReservedAtLocal:HH:mm dd/MM/yyyy}.";
         return RedirectToAction(nameof(Reservation), new { resId = newRes.Id, lookupPhone = newRes.Phone });
+    }
+
+    private static (TimeSpan Open, TimeSpan Close) ParseOpeningHours(string? openingHours)
+    {
+        if (!string.IsNullOrWhiteSpace(openingHours))
+        {
+            var match = Regex.Match(openingHours, @"(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})");
+            if (match.Success &&
+                int.TryParse(match.Groups[1].Value, out int openH) &&
+                int.TryParse(match.Groups[2].Value, out int openM) &&
+                int.TryParse(match.Groups[3].Value, out int closeH) &&
+                int.TryParse(match.Groups[4].Value, out int closeM))
+            {
+                return (new TimeSpan(Math.Clamp(openH, 0, 23), Math.Clamp(openM, 0, 59), 0),
+                        new TimeSpan(Math.Clamp(closeH, 0, 23), Math.Clamp(closeM, 0, 59), 0));
+            }
+        }
+        return (new TimeSpan(7, 0, 0), new TimeSpan(22, 0, 0));
     }
 }

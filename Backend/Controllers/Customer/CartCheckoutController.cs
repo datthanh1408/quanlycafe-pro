@@ -14,6 +14,7 @@ namespace CoffeeShop.Controllers;
 public class CartCheckoutController : Controller
 {
     private const string SubmittedTokenKey = "LastCheckoutIdempotencyToken";
+    private const string SubmittedOrderCodeKey = "LastCheckoutOrderCode";
 
     private readonly AppDbContext _db;
     private readonly ICartService _cartService;
@@ -79,6 +80,7 @@ public class CartCheckoutController : Controller
             return Redirect("/menu");
         }
 
+        var cleanQty = Math.Clamp(quantity, 1, 99);
         _cartService.AddItem(new OrderRequestLineDto
         {
             ProductId = productId,
@@ -87,11 +89,12 @@ public class CartCheckoutController : Controller
             SugarLevel = sugarLevel,
             IceLevel = iceLevel,
             ToppingIds = toppingIds ?? new List<int>(),
-            Quantity = Math.Clamp(quantity, 1, 99),
+            Quantity = cleanQty,
             Note = note
         });
 
-        TempData["ToastSuccess"] = $"Đã thêm \"{prod.Name}\" vào giỏ hàng!";
+        var sizeLabel = !string.IsNullOrWhiteSpace(sizeName) ? $" (Size {sizeName.Trim()})" : string.Empty;
+        TempData["ToastSuccess"] = $"Đã thêm {cleanQty} × \"{prod.Name}\"{sizeLabel} vào giỏ hàng!";
 
         if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             return LocalRedirect(returnUrl);
@@ -171,8 +174,7 @@ public class CartCheckoutController : Controller
 
         var store = await _settingService.GetStoreSettingsAsync();
         var methods = await _settingService.GetActivePaymentMethodsAsync();
-        var tables = await _tableService.GetTablesFor3DAsync();
-        foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
+        var tables = await _tableService.GetPublicTablesFor3DAsync();
 
         ViewBag.TableQrCode = HttpContext.Session.GetString("TableQr_TableCode");
         ViewBag.TableQrZone = HttpContext.Session.GetString("TableQr_TableZone");
@@ -208,7 +210,12 @@ public class CartCheckoutController : Controller
         var lastToken = HttpContext.Session.GetString(SubmittedTokenKey);
         if (!string.IsNullOrWhiteSpace(form.IdempotencyToken) && lastToken == form.IdempotencyToken)
         {
-            return Redirect("/menu");
+            var existingCode = HttpContext.Session.GetString(SubmittedOrderCodeKey);
+            if (!string.IsNullOrWhiteSpace(existingCode))
+            {
+                return RedirectToAction(nameof(Success), new { code = existingCode });
+            }
+            return Redirect("/orders");
         }
 
         var rawItems = _cartService.GetRawItems();
@@ -231,8 +238,7 @@ public class CartCheckoutController : Controller
 
         if (!ModelState.IsValid)
         {
-            var tables = await _tableService.GetTablesFor3DAsync();
-            foreach (var t in tables) { t.ActiveOrderCode = null; t.ActiveOrderTotal = null; }
+            var tables = await _tableService.GetPublicTablesFor3DAsync();
             return View("Checkout", new CheckoutPageVm
             {
                 Form = form,
@@ -291,6 +297,7 @@ public class CartCheckoutController : Controller
         }
 
         HttpContext.Session.SetString(SubmittedTokenKey, form.IdempotencyToken);
+        HttpContext.Session.SetString(SubmittedOrderCodeKey, createdOrder.Code);
         HttpContext.Session.SetString("LastGuestOrderCode", createdOrder.Code);
         _cartService.Clear();
 
