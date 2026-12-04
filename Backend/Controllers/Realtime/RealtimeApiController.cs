@@ -1,20 +1,12 @@
 using System.Globalization;
 using CoffeeShop.Data;
-using CoffeeShop.Hubs;
 using CoffeeShop.Models.Enums;
 using CoffeeShop.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoffeeShop.Controllers;
-
-public class SimulateQrPaymentRequest
-{
-    public int? OrderId { get; set; }
-    public string? OrderCode { get; set; }
-}
 
 [ApiController]
 [ApiExplorerSettings(IgnoreApi = true)]
@@ -24,26 +16,17 @@ public class RealtimeApiController : ControllerBase
     private readonly ITableService _tableService;
     private readonly ISettingService _settingService;
     private readonly IVietQrService _vietQrService;
-    private readonly IOrderService _orderService;
-    private readonly IHubContext<OrderHub> _hub;
-    private readonly IConfiguration _config;
 
     public RealtimeApiController(
         AppDbContext db,
         ITableService tableService,
         ISettingService settingService,
-        IVietQrService vietQrService,
-        IOrderService orderService,
-        IHubContext<OrderHub> hub,
-        IConfiguration config)
+        IVietQrService vietQrService)
     {
         _db = db;
         _tableService = tableService;
         _settingService = settingService;
         _vietQrService = vietQrService;
-        _orderService = orderService;
-        _hub = hub;
-        _config = config;
     }
 
     [HttpGet("/api/realtime/ping")]
@@ -129,75 +112,6 @@ public class RealtimeApiController : ControllerBase
             statusText = order.Status.GetDisplayName(),
             paidAt = order.PaidAt,
             paymentConfirmedBy = order.PaymentConfirmedBy
-        });
-    }
-
-    [HttpPost("/api/payment/simulate-qr-paid")]
-    [AllowAnonymous]
-    public async Task<IActionResult> SimulateQrPaid([FromBody] SimulateQrPaymentRequest? req)
-    {
-        if (!_config.GetValue<bool>("SePay:AllowDevSimulate"))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new
-            {
-                success = false,
-                message = "Chức năng giả lập đã tắt. Hệ thống tự động xác nhận khi nhận tiền qua SePay Webhook."
-            });
-        }
-
-        if (req == null || (!req.OrderId.HasValue && string.IsNullOrWhiteSpace(req.OrderCode)))
-        {
-            return BadRequest(new { success = false, message = "Thiếu mã đơn hàng cần xác nhận QR." });
-        }
-
-        var order = req.OrderId.HasValue
-            ? await _db.Orders.FirstOrDefaultAsync(o => o.Id == req.OrderId.Value)
-            : await _db.Orders.FirstOrDefaultAsync(o => o.Code == req.OrderCode!.Trim());
-
-        if (order == null)
-        {
-            return NotFound(new { success = false, message = "Không tìm thấy đơn hàng." });
-        }
-
-        if (order.PaymentStatus == PaymentStatus.Paid)
-        {
-            return Ok(new { success = true, orderId = order.Id, orderCode = order.Code, alreadyPaid = true, message = "Đơn hàng này đã được thanh toán." });
-        }
-
-        order.PaymentMethod = "QR";
-        await _db.SaveChangesAsync();
-
-        var (ok, err) = await _orderService.ConfirmPaymentAsync(order.Id, "VietQR Auto-Verify");
-        if (!ok)
-        {
-            return BadRequest(new { success = false, message = err ?? "Không thể xác nhận thanh toán." });
-        }
-
-        await _hub.Clients.Group($"Order_{order.Code.ToUpperInvariant()}").SendAsync("OrderPaid", new
-        {
-            orderId = order.Id,
-            orderCode = order.Code,
-            total = order.Total,
-            paidAmount = order.Total,
-            gateway = "Dev Simulate",
-            paidAt = DateTime.UtcNow
-        });
-        await _hub.Clients.Group(Hubs.OrderHub.StaffGroup).SendAsync("OrderPaid", new
-        {
-            orderId = order.Id,
-            orderCode = order.Code,
-            total = order.Total,
-            paidAmount = order.Total,
-            gateway = "Dev Simulate",
-            paidAt = DateTime.UtcNow
-        });
-
-        return Ok(new
-        {
-            success = true,
-            orderId = order.Id,
-            orderCode = order.Code,
-            message = $"Đã nhận chuyển khoản VietQR thành công cho đơn {order.Code}!"
         });
     }
 

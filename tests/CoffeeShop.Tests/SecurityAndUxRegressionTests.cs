@@ -170,10 +170,7 @@ public class SecurityAndUxRegressionTests : IDisposable
             _db,
             _tableService,
             _settingService,
-            new VietQrService(),
-            _orderService,
-            _hub,
-            new ConfigurationBuilder().Build());
+            new VietQrService());
 
         // Guest request
         apiCtrl.ControllerContext = new ControllerContext
