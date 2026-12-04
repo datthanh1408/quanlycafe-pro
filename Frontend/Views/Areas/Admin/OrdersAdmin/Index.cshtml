@@ -3,13 +3,7 @@
 @{
     ViewData["Title"] = "Quản lý Đơn hàng";
 
-    var exportQs = new List<string>();
-    if (Model.FromDate.HasValue) exportQs.Add($"fromDate={Model.FromDate.Value:yyyy-MM-dd}");
-    if (Model.ToDate.HasValue) exportQs.Add($"toDate={Model.ToDate.Value:yyyy-MM-dd}");
-    if (Model.Status.HasValue) exportQs.Add($"status={Model.Status.Value}");
-    var exportExcelUrl = exportQs.Count > 0
-        ? $"/admin/orders/export-excel?{string.Join("&", exportQs)}"
-        : "/admin/orders/export-excel";
+    var exportExcelUrl = "/admin/orders/export-excel" + Context.Request.QueryString;
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">

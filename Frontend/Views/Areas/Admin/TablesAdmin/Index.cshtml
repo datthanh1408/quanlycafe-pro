@@ -13,12 +13,9 @@
     });
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-    <div>
-        <h4 class="fw-bold mb-1 text-coffee"><i class="bi bi-box-fill me-2"></i>Trình chỉnh sửa Sơ đồ Bàn Không gian 3D</h4>
-        <div class="text-muted small">Xoay góc nhìn 3D bằng chuột trái/cuộn zoom, hoặc bật chế độ Kéo - Thả để sắp xếp vị trí bàn trực tiếp trên mặt sàn WebGL.</div>
-    </div>
-
+<h1 class="h4">Cấu hình bàn</h1>
+<details id="tableLayoutEditor" class="mb-3"><summary class="btn btn-outline-coffee mb-2">Sắp xếp sơ đồ 3D</summary>
+<div>
     <!-- Switch Bật chế độ Kéo - Thả vị trí bàn 3D -->
     <div class="bg-white border rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2">
         <div class="form-check form-switch mb-0">
@@ -87,6 +84,7 @@
     </div>
 </div>
 
+</details>
 <!-- Phần dưới: Form CRUD Bàn + Bảng danh sách Bàn -->
 <div class="row g-4" id="tableFormSection">
     <div class="col-12 col-lg-4">
@@ -264,7 +262,10 @@
         const initialTables = @Html.Raw(tables3dJson);
         const csrfToken = '@antiToken';
 
-        const floor3d = initFloorPlan3D({
+        document.getElementById("tableLayoutEditor").addEventListener("toggle", () => window.dispatchEvent(new Event("resize")));
+        let floor3d;
+        function openEditor() {
+            floor3d ??= initFloorPlan3D({
             containerId: 'adminFloor3DContainer',
             tooltipId: 'adminFloor3DTooltip',
             tables: initialTables,
@@ -329,7 +330,10 @@
         });
 
         // Tắt lưới kéo-thả lúc đầu cho tới khi Admin gạt Switch
-        floor3d?.setDragMode(false);
+        }
+        document.getElementById("tableLayoutEditor").addEventListener("toggle", event => {
+            if (event.target.open) openEditor();
+        });
 
         const dragSwitch = document.getElementById('toggleDrag3DSwitch');
         dragSwitch?.addEventListener('change', function () {

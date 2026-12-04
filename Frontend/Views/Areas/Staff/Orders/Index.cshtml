@@ -4,9 +4,11 @@
     ViewData["Title"] = "Quản lý đơn hàng";
     var currentUrl = Context.Request.Path + Context.Request.QueryString;
 
-    string BuildTabUrl(OrderStatus? tabStatus)
+    bool history = Equals(ViewData["History"], true);
+    string BuildTabUrl(OrderStatus? tabStatus, bool showHistory = false)
     {
         var parts = new List<string>();
+        if (showHistory || tabStatus is OrderStatus.Completed or OrderStatus.Cancelled) parts.Add("history=true");
         if (tabStatus.HasValue) parts.Add($"status={tabStatus.Value}");
         if (!string.IsNullOrWhiteSpace(Model.SearchKeyword)) parts.Add($"q={Uri.EscapeDataString(Model.SearchKeyword)}");
         if (!string.IsNullOrWhiteSpace(Model.DateFilter)) parts.Add($"date={Model.DateFilter}");
@@ -51,6 +53,7 @@
 <!-- Thanh Tìm kiếm & Lọc ngày -->
 <div class="stat-card mb-3 py-3">
     <form method="get" action="/staff/orders" class="row g-2 align-items-center">
+        @if (history) { <input type="hidden" name="history" value="true" /> }
         @if (Model.CurrentStatus.HasValue)
         {
             <input type="hidden" name="status" value="@Model.CurrentStatus.Value" />
@@ -80,14 +83,26 @@
 </div>
 
 <!-- Tabs theo OrderStatus (Touch >= 48px) -->
+@{
+    bool inHistory = history || Model.CurrentStatus is OrderStatus.Completed or OrderStatus.Cancelled;
+    int activeOrdersCount = Model.AllCount
+        - Model.StatusCounts.GetValueOrDefault(OrderStatus.Completed)
+        - Model.StatusCounts.GetValueOrDefault(OrderStatus.Cancelled);
+    int historyOrdersCount = Model.StatusCounts.GetValueOrDefault(OrderStatus.Completed)
+        + Model.StatusCounts.GetValueOrDefault(OrderStatus.Cancelled);
+}
 <div class="d-flex flex-wrap gap-2 mb-3">
     <a href="@BuildTabUrl(null)"
-       class="btn staff-touch-btn px-3 @(Model.CurrentStatus == null ? "btn-coffee shadow-sm" : "btn-outline-coffee bg-white")">
-        <span>Tất cả</span>
-        <span class="badge rounded-pill @(Model.CurrentStatus == null ? "bg-white text-dark" : "bg-secondary")">@Model.AllCount</span>
+       class="btn staff-touch-btn px-3 @(Model.CurrentStatus == null && !inHistory ? "btn-coffee shadow-sm" : "btn-outline-coffee bg-white")">
+        <span>Đang xử lý</span>
+        <span class="badge rounded-pill @(Model.CurrentStatus == null && !inHistory ? "bg-white text-dark" : "bg-secondary")">@activeOrdersCount</span>
     </a>
 
-    @foreach (var st in allStatuses)
+    <a href="@BuildTabUrl(null, true)" class="btn staff-touch-btn px-3 @(Model.CurrentStatus == null && inHistory ? "btn-coffee shadow-sm" : "btn-outline-coffee bg-white")">
+        <span>Lịch sử</span>
+        <span class="badge rounded-pill @(Model.CurrentStatus == null && inHistory ? "bg-white text-dark" : "bg-secondary")">@historyOrdersCount</span>
+    </a>
+    @foreach (var st in allStatuses.Where(st => (st == OrderStatus.Completed || st == OrderStatus.Cancelled) == inHistory))
     {
         var count = Model.StatusCounts.TryGetValue(st, out var c) ? c : 0;
         bool isActive = Model.CurrentStatus == st;
@@ -195,16 +210,14 @@
                                                     style="background-color: @nextSt.GetBadgeColor();"
                                                     title="Chuyển sang @nextSt.GetDisplayName()">
                                                 <i class="bi bi-arrow-right-circle-fill"></i>
-                                                <span>@nextSt.GetDisplayName()</span>
+                                                <span><partial name="_NextAction" model="nextSt" /></span>
                                             </button>
                                         </form>
                                     }
                                     <a href="/staff/orders/detail/@o.Id" class="btn btn-sm btn-outline-coffee staff-touch-btn px-3">
                                         <i class="bi bi-sliders"></i> Chi tiết
                                     </a>
-                                    <a href="/staff/orders/receipt/@o.Id" class="btn btn-sm btn-outline-secondary staff-touch-btn px-2" title="Xem & In hóa đơn">
-                                        <i class="bi bi-printer"></i>
-                                    </a>
+                                    
                                 </div>
                             </td>
                         </tr>

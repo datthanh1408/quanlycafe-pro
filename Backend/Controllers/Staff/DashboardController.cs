@@ -115,35 +115,22 @@ public class DashboardController : Controller
         bool canViewRevenue = AppPolicies.HasAdminOrClaim(User, StaffPermissions.ViewRevenue);
         decimal? shiftRevenue = null;
 
-        if (canViewRevenue)
+        if (canViewRevenue && activeShift != null)
         {
-            if (activeShift != null)
-            {
-                shiftRevenue = await _db.Orders
-                    .AsNoTracking()
-                    .Where(o => (o.ShiftId == activeShift.Id || o.UpdatedAt >= activeShift.OpenedAt) &&
-                                o.Status == OrderStatus.Completed &&
-                                o.PaymentStatus == PaymentStatus.Paid)
-                    .SumAsync(o => (decimal?)o.Total) ?? 0m;
-            }
-            else
-            {
-                shiftRevenue = await _db.Orders
-                    .AsNoTracking()
-                    .Where(o => o.CreatedAt >= todayStartUtc &&
-                                o.Status == OrderStatus.Completed &&
-                                o.PaymentStatus == PaymentStatus.Paid)
-                    .SumAsync(o => (decimal?)o.Total) ?? 0m;
-            }
+            shiftRevenue = await _db.Orders.AsNoTracking()
+                .Where(o => (o.ShiftId == activeShift.Id || (o.StaffId == staffId && o.PaidAt >= activeShift.OpenedAt)) &&
+                            o.Status == OrderStatus.Completed && o.PaymentStatus == PaymentStatus.Paid)
+                .SumAsync(o => (decimal?)o.Total) ?? 0m;
         }
 
-        // 10 đơn hàng mới nhất
+        // Ưu tiên đơn mở chờ lâu nhất.
         var latestRaw = await _db.Orders
             .AsNoTracking()
             .Include(o => o.Table)
             .Include(o => o.Items)
-            .OrderByDescending(o => o.CreatedAt)
-            .Take(10)
+            .Where(o => o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled)
+            .OrderBy(o => o.CreatedAt).ThenBy(o => o.Id)
+            .Take(5)
             .ToListAsync();
 
         var latestOrders = latestRaw.Select(o => new StaffOrderListItemVm

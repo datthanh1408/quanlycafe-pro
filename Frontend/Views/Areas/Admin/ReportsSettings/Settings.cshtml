@@ -39,47 +39,14 @@
     </div>
 
     <div class="card-body p-4">
-        <!-- Bảng bật/tắt nhanh Phương thức thanh toán (nằm riêng để tránh lồng form) -->
-        @if (Model.PaymentMethods.Count > 0)
+        @foreach (var pm in Model.PaymentMethods)
         {
-            <div id="paymentMethodsQuickPanel" class="mb-4" style="display: @(activeTab == "tab-payment" ? "block" : "none");">
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0"><i class="bi bi-credit-card-2-front text-coffee me-2"></i>Bật / Tắt Phương thức Thanh toán</h6>
-                    @if (Model.IsQrConfigured)
-                    {
-                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Chuyển khoản QR đã đủ thông tin hiển thị</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Cần điền Ngân hàng, Chủ TK &amp; Ảnh QR bên dưới để hiển thị QR cho khách</span>
-                    }
-                </div>
-
-                <div class="row g-3">
-                    @foreach (var pm in Model.PaymentMethods)
-                    {
-                        <div class="col-12 col-md-4">
-                            <div class="border rounded-3 p-3 d-flex justify-content-between align-items-center bg-light">
-                                <div>
-                                    <span class="badge bg-coffee font-monospace mb-1">@pm.Code</span>
-                                    <div class="fw-bold">@pm.Name</div>
-                                </div>
-                                <form method="post" action="/admin/settings/toggle-payment">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="code" value="@pm.Code" />
-                                    <input type="hidden" name="isActive" value="@((!pm.IsActive).ToString().ToLowerInvariant())" />
-                                    <button type="submit" class="btn btn-sm @(pm.IsActive ? "btn-success" : "btn-outline-secondary")" style="min-height: 36px;">
-                                        <i class="bi @(pm.IsActive ? "bi-toggle-on" : "bi-toggle-off") me-1"></i>@(pm.IsActive ? "Đang bật" : "Đang tắt")
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    }
-                </div>
-                <hr class="mt-4 mb-0" />
-            </div>
+            <form id="payment-@pm.Code" method="post" action="/admin/settings/toggle-payment">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="code" value="@pm.Code" />
+                <input type="hidden" name="isActive" value="@((!pm.IsActive).ToString().ToLowerInvariant())" />
+            </form>
         }
-
         <form method="post" action="/admin/settings/save" enctype="multipart/form-data">
             @Html.AntiForgeryToken()
             <input type="hidden" name="ActiveTab" id="activeTabInput" value="@activeTab" />
@@ -194,6 +161,44 @@
 
                 <!-- TAB 4: CẤU HÌNH THANH TOÁN DYNAMIC VIETQR (NAPAS 247) -->
                 <div class="tab-pane fade @(activeTab == "tab-payment" ? "show active" : "")" id="pane-payment" role="tabpanel">
+        <!-- Bảng bật/tắt nhanh Phương thức thanh toán (nằm riêng để tránh lồng form) -->
+        @if (Model.PaymentMethods.Count > 0)
+        {
+            <div id="paymentMethodsQuickPanel" class="mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-credit-card-2-front text-coffee me-2"></i>Bật / Tắt Phương thức Thanh toán</h6>
+                    @if (Model.IsQrConfigured)
+                    {
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Chuyển khoản QR đã đủ thông tin hiển thị</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Cần điền Ngân hàng, Chủ TK &amp; Ảnh QR bên dưới để hiển thị QR cho khách</span>
+                    }
+                </div>
+
+                <div class="row g-3">
+                    @foreach (var pm in Model.PaymentMethods)
+                    {
+                        <div class="col-12 col-md-4">
+                            <div class="border rounded-3 p-3 d-flex justify-content-between align-items-center bg-light">
+                                <div>
+                                    <span class="badge bg-coffee font-monospace mb-1">@pm.Code</span>
+                                    <div class="fw-bold">@pm.Name</div>
+                                </div>
+                                <button type="submit" form="payment-@pm.Code" class="btn btn-sm @(pm.IsActive ? "btn-success" : "btn-outline-secondary")" style="min-height: 36px;">
+                                        <i class="bi @(pm.IsActive ? "bi-toggle-on" : "bi-toggle-off") me-1"></i>@(pm.IsActive ? "Đang bật" : "Đang tắt")
+                                    </button>
+                                
+                            </div>
+                        </div>
+                    }
+                </div>
+                <hr class="mt-4 mb-0" />
+            </div>
+        }
+
+
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h6 class="fw-bold mb-0"><i class="bi bi-qr-code-scan text-coffee me-2"></i>Cấu hình Ngân hàng Sinh Mã Dynamic VietQR Tự Động</h6>
                         <span class="badge bg-primary">Chuẩn Napas 247 • Tự động gắn Số tiền &amp; Mã đơn</span>
@@ -314,13 +319,11 @@
     <script>
         (function () {
             const activeTabInput = document.getElementById('activeTabInput');
-            const pmQuickPanel = document.getElementById('paymentMethodsQuickPanel');
 
             document.querySelectorAll('#settingsTabs button[data-tab-key]').forEach(btn => {
                 btn.addEventListener('shown.bs.tab', () => {
                     const key = btn.dataset.tabKey;
                     if (activeTabInput) activeTabInput.value = key;
-                    if (pmQuickPanel) pmQuickPanel.style.display = (key === 'tab-payment') ? 'block' : 'none';
                 });
             });
 

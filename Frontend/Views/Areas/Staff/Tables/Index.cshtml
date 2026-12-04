@@ -188,7 +188,12 @@
                 <div id="opReservationBox" class="p-3 rounded-3 border border-primary bg-primary bg-opacity-10"
                      style="display: @(!string.IsNullOrWhiteSpace(selectedTable?.UpcomingReservationInfo) ? "block" : "none");">
                     <div class="small fw-bold text-primary mb-1"><i class="bi bi-calendar2-check me-1"></i>Lịch đặt trước gần nhất</div>
-                    <div class="small" id="opReservationInfo">@selectedTable?.UpcomingReservationInfo</div>
+                    <div class="small mb-2" id="opReservationInfo">@selectedTable?.UpcomingReservationInfo</div>
+                    <a id="opViewReservationBtn"
+                       href="@(selectedTable != null ? $"/staff/reservations?q={Uri.EscapeDataString(selectedTable.Code)}" : "/staff/reservations")"
+                       class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-calendar-check me-1"></i>Xử lý lịch đặt bàn này
+                    </a>
                 </div>
 
                 <!-- Nút mở nhanh máy POS cho bàn đang chọn -->
@@ -209,6 +214,12 @@
 
                 <hr class="my-1" />
 
+                <!-- Thao tác bàn theo đúng trạng thái -->
+                <details class="mt-1">
+                    <summary class="btn btn-sm btn-outline-secondary w-100 text-start fw-semibold">
+                        <i class="bi bi-sliders me-1"></i>Thao tác bàn (Đổi trạng thái / Chuyển / Gộp)
+                    </summary>
+                    <div class="d-flex flex-column gap-2 mt-2">
                 <!-- 1. Đổi trạng thái bàn trực tiếp -->
                 <form method="post" action="/staff/tables/change-status" class="border rounded-3 p-3">
                     @Html.AntiForgeryToken()
@@ -230,7 +241,7 @@
                 </form>
 
                 <!-- 2. Chuyển bàn (Bàn đang có khách -> Bàn trống) -->
-                <form method="post" action="/staff/tables/transfer" class="border rounded-3 p-3">
+                <form method="post" action="/staff/tables/transfer" class="border rounded-3 p-3" hidden="@(selectedTable?.ActiveOrderId == null)">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="fromTableId" id="formTransferFromId" value="@(selectedTable?.Id ?? 0)" />
                     <label class="form-label fw-bold small mb-2">
@@ -249,14 +260,14 @@
                 </form>
 
                 <!-- 3. Gộp bàn (Gộp đơn từ bàn đang chọn sang một bàn đang phục vụ khác) -->
-                <form method="post" action="/staff/tables/merge" class="border rounded-3 p-3">
+                <form method="post" action="/staff/tables/merge" class="border rounded-3 p-3" hidden="@(selectedTable?.ActiveOrderId == null)">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="sourceTableId" id="formMergeSourceId" value="@(selectedTable?.Id ?? 0)" />
                     <label class="form-label fw-bold small mb-2">
                         <i class="bi bi-intersect text-coffee me-1"></i>Gộp đơn vào bàn đang phục vụ
                     </label>
                     <div class="input-group">
-                        <select name="targetTableId" class="form-select" required>
+                        <select name="targetTableId" id="formMergeTargetSelect" class="form-select" required>
                             <option value="">-- Chọn bàn đích cần gộp vào --</option>
                             @foreach (var occ in occupiedTargets)
                             {
@@ -266,6 +277,8 @@
                         <button type="submit" class="btn btn-outline-dark staff-touch-btn px-3">Gộp đơn</button>
                     </div>
                 </form>
+                    </div>
+                </details>
             </div>
         </div>
     </div>
@@ -328,13 +341,37 @@
             const statusSelect = document.getElementById('formNewStatus');
             if (statusSelect && statusNames[tbl.status]) {
                 statusSelect.value = statusNames[tbl.status];
+                const availOpt = statusSelect.querySelector('option[value="Available"]');
+                if (availOpt) availOpt.disabled = Boolean(tbl.activeOrderId);
             }
+
+            const mergeSelect = document.getElementById('formMergeTargetSelect');
+            if (mergeSelect) {
+                Array.from(mergeSelect.options).forEach(opt => {
+                    if (!opt.value) return;
+                    const isSelf = Number(opt.value) === tbl.id;
+                    opt.hidden = isSelf;
+                    opt.disabled = isSelf;
+                    if (isSelf && mergeSelect.value === opt.value) mergeSelect.value = '';
+                });
+            }
+
+            document.querySelectorAll('.table-card-2d').forEach(card => {
+                const isSel = Number(card.dataset.tableId) === tbl.id;
+                card.classList.toggle('bg-cream', isSel);
+                card.classList.toggle('bg-white', !isSel);
+                card.style.boxShadow = isSel ? '0 0 0 3px rgba(111,78,55,0.28)' : '';
+            });
 
             const activeBox = document.getElementById('opActiveOrderBox');
             const posBtn = document.getElementById('opOpenPosBtn');
             const posLabel = document.getElementById('opOpenPosLabel');
             posBtn.href = `/staff/pos?tableId=${tbl.id}`;
 
+            for (const action of ['transfer', 'merge']) {
+                const f = document.querySelector('form[action="/staff/tables/' + action + '"]');
+                if (f) f.hidden = !tbl.activeOrderId;
+            }
             if (tbl.activeOrderId) {
                 activeBox.style.display = 'block';
                 document.getElementById('opActiveOrderCode').textContent = tbl.activeOrderCode || '';
@@ -351,6 +388,8 @@
             if (tbl.upcomingReservationInfo) {
                 resBox.style.display = 'block';
                 document.getElementById('opReservationInfo').textContent = tbl.upcomingReservationInfo;
+                const resLink = document.getElementById('opViewReservationBtn');
+                if (resLink) resLink.href = `/staff/reservations?q=${encodeURIComponent(tbl.code)}`;
             } else {
                 resBox.style.display = 'none';
             }
@@ -379,14 +418,20 @@
             } catch { }
         });
 
-        const floorCtrl = initFloorPlan3D({
+        let floorCtrl;
+        function openFloor() {
+            floorCtrl ??= initFloorPlan3D({
             containerId: 'staffFloor3D',
             tooltipId: 'staffFloorTooltip',
             tables: tablesData,
             editable: false,
-            initialSelectedId: initialId,
+            initialSelectedId: Number(document.getElementById('formStatusTableId').value) || null,
             onSelectTable: (tbl) => updateOperationPanel(tbl)
         });
+
+        }
+        const initialTable = tablesData.find(t => t.id === initialId);
+        if (initialTable) updateOperationPanel(initialTable);
 
         // Điều hướng góc quay khu vực 3D
         document.querySelectorAll('[data-zone-focus]').forEach(btn => {
@@ -413,6 +458,8 @@
             btn2D.classList.remove('btn-dark', 'active');
             btn2D.classList.add('btn-outline-dark');
             wrap3D.style.display = 'block';
+            openFloor();
+            floorCtrl?.selectTable(Number(document.getElementById('formStatusTableId').value));
             wrap2D.style.display = 'none';
             window.dispatchEvent(new Event('resize'));
         });
@@ -426,6 +473,7 @@
             wrap2D.style.display = 'block';
         });
 
+        btn2D?.click();
         document.querySelectorAll('.table-card-2d').forEach(card => {
             card.addEventListener('click', () => {
                 const tid = parseInt(card.dataset.tableId, 10);

@@ -39,6 +39,42 @@
         const modalEl = document.getElementById('posItemModal');
         const bsModal = modalEl ? new bootstrap.Modal(modalEl) : null;
 
+        const lookup = document.getElementById('posCustomerLookup');
+        const matches = document.getElementById('posCustomerMatches');
+        let timer;
+        let lookupVersion = 0;
+        lookup?.addEventListener('input', () => {
+            const version = ++lookupVersion;
+            clearTimeout(timer);
+            matches.replaceChildren();
+            const term = lookup.value.trim();
+            if (term.length < 2) return;
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch('/staff/customers/lookup?q=' + encodeURIComponent(term));
+                    if (!response.ok) throw new Error('lookup');
+                    const customers = await response.json();
+                    if (version !== lookupVersion) return;
+                    if (!customers.length) matches.textContent = 'Không tìm thấy khách.';
+                    for (const customer of customers) {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'list-group-item list-group-item-action';
+                        button.textContent = [customer.name, customer.phone].filter(Boolean).join(' · ');
+                        button.onclick = () => {
+                            document.getElementById('posCustomerName').value = customer.name;
+                            document.getElementById('posCustomerPhone').value = customer.phone || '';
+                            matches.replaceChildren();
+                            lookup.value = '';
+                        };
+                        matches.append(button);
+                    }
+                } catch {
+                    if (version === lookupVersion) matches.textContent = 'Tra cứu chưa thành công. Có thể nhập thông tin bên dưới.';
+                }
+            }, 250);
+        });
+
         function getTotals() {
             const subtotal = cart.reduce((s, item) => s + item.lineTotal, 0);
             const discount = appliedPromo ? Math.min(appliedPromo.discountAmount, subtotal) : 0;
@@ -75,19 +111,25 @@
                         </div>
                         <div class="d-flex align-items-center justify-content-between mt-1">
                             <span class="text-coffee fw-bold small">${fmtVnd(p.basePrice)}</span>
-                            <span class="btn btn-sm btn-coffee py-0 px-2" style="min-height:30px;">+</span>
+                            <button type="button" class="btn btn-sm btn-coffee pos-quick-add">+ Thêm</button>
                         </div>
                     </div>
                 </div>
             `).join('');
 
             gridEl.querySelectorAll('.pos-product-tile').forEach(tile => {
-                tile.addEventListener('click', () => {
+                tile.addEventListener('click', (event) => {
                     const pid = parseInt(tile.dataset.productId, 10);
                     const prod = products.find(x => x.id === pid);
                     if (!prod) return;
                     if (!prod.isAvailable) {
                         window.DatMocRealtime?.showToast('Tạm hết hàng', `Món "${prod.name}" hiện đang tạm hết.`, 'warning');
+                        return;
+                    }
+                    const size = prod.sizes?.[0];
+                    if (size && event.target.closest('.pos-quick-add')) {
+                        addLine(prod, size.sizeName, size.price, prod.allowTemperature ? 'Lạnh' : null,
+                            prod.allowSugar ? '100%' : null, prod.allowIce ? '100%' : null, [], 1, '');
                         return;
                     }
                     openCustomizeModal(prod);
@@ -188,10 +230,15 @@
             const note = document.getElementById('posModalNote').value.trim();
             const unitPrice = sizePrice + toppings.reduce((s, x) => s + x.price, 0);
 
+            addLine(editingProduct, sizeName, unitPrice, temp, sugar, ice, toppings, qty, note);
+            bsModal?.hide();
+        });
+
+        function addLine(product, sizeName, unitPrice, temp, sugar, ice, toppings, qty, note) {
             cart.push({
                 uid: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                productId: editingProduct.id,
-                productName: editingProduct.name,
+                productId: product.id,
+                productName: product.name,
                 sizeName,
                 temperature: temp,
                 sugarLevel: sugar,
@@ -203,10 +250,9 @@
                 note
             });
 
-            bsModal?.hide();
             revalidatePromoIfAny();
             renderCart();
-        });
+        }
 
         function renderCart() {
             if (!cartListEl) return;
@@ -387,14 +433,34 @@
 
         tableSelectEl?.addEventListener('change', checkSelectedTableOpenOrder);
 
+        function updateSubmitLabel() {
+            const table = tableSelectEl?.selectedOptions?.[0];
+            const append = Boolean(orderTypeEl?.value === '0' && table?.dataset?.openOrderId);
+            if (markPaidCheck) {
+                markPaidCheck.disabled = append;
+                if (append) markPaidCheck.checked = false;
+            }
+            const submitBtn = document.getElementById('posSubmitBtn');
+            if (submitBtn) {
+                const label = append
+                    ? `Thêm món vào đơn ${table.dataset.openOrderCode}`
+                    : (markPaidCheck?.checked ? 'Xác nhận đã thu và tạo đơn' : 'Tạo đơn chưa thu');
+                submitBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i>${label}`;
+            }
+            const qrSubmitBtn = document.getElementById('posConfirmQrAndSubmitBtn');
+            if (qrSubmitBtn) qrSubmitBtn.disabled = append;
+        }
+        markPaidCheck?.addEventListener('change', updateSubmitLabel);
+
         function checkSelectedTableOpenOrder() {
+            updateSubmitLabel();
             if (!tableSelectEl || !openTableBanner) return;
             const opt = tableSelectEl.options[tableSelectEl.selectedIndex];
             const openOrderId = opt?.dataset?.openOrderId;
             const openOrderCode = opt?.dataset?.openOrderCode;
             if (orderTypeEl?.value === '0' && openOrderId) {
                 openTableBanner.style.display = 'block';
-                openTableBanner.innerHTML = `<i class="bi bi-info-circle-fill me-1"></i> Bàn này đang có đơn mở <strong>${openOrderCode}</strong>. Bấm "Xác nhận" sẽ <strong>gọi thêm món</strong> vào đơn mở này (giữ đơn mở tại bàn).`;
+                openTableBanner.innerHTML = `<i class="bi bi-info-circle-fill me-1"></i> Bàn này đang có đơn mở <strong>${openOrderCode}</strong>.`;
                 if (markPaidCheck) markPaidCheck.checked = false;
             } else {
                 openTableBanner.style.display = 'none';
@@ -402,6 +468,8 @@
         }
 
         paymentMethodEl?.addEventListener('change', () => {
+            if (markPaidCheck) markPaidCheck.checked = false;
+            updateSubmitLabel();
             const val = paymentMethodEl.value;
             if (cashCalcWrap) cashCalcWrap.style.display = val === 'CASH' ? 'block' : 'none';
             if (qrPreviewWrap) qrPreviewWrap.style.display = val === 'QR' ? 'block' : 'none';
@@ -413,7 +481,9 @@
 
         document.getElementById('posConfirmQrAndSubmitBtn')?.addEventListener('click', () => {
             if (paymentMethodEl) paymentMethodEl.value = 'QR';
+            if (markPaidCheck?.disabled) return;
             if (markPaidCheck) markPaidCheck.checked = true;
+            updateSubmitLabel();
             const qrModalEl = document.getElementById('posVietQrModal');
             if (qrModalEl && window.bootstrap) {
                 window.bootstrap.Modal.getInstance(qrModalEl)?.hide();

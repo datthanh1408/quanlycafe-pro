@@ -59,7 +59,7 @@ public class InventoryAdminController : Controller
 
         if (lowStockOnly)
         {
-            ingQuery = ingQuery.Where(i => i.StockQty <= i.MinThreshold);
+            ingQuery = ingQuery.Where(i => i.IsActive && i.StockQty <= i.MinThreshold);
         }
 
         var ingredients = await ingQuery

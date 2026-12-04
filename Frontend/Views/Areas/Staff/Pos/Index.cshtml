@@ -111,8 +111,12 @@
                     </button>
                 </div>
 
+                <a href="/staff/availability" target="_blank" rel="noopener" class="small text-coffee">Tạm hết món ↗</a>
                 <!-- Tên & SĐT khách (thu gọn mặc định trừ khi có prefill) -->
                 <div class="collapse @(hasPrefillCustomer ? "show" : "")" id="posCustomerCollapse">
+                    <label for="posCustomerLookup" class="form-label small">Tìm khách theo tên hoặc số điện thoại</label>
+                    <input id="posCustomerLookup" type="search" class="form-control form-control-sm mb-1" autocomplete="off" />
+                    <div id="posCustomerMatches" class="list-group mb-2" aria-live="polite"></div>
                     <div class="row g-2">
                         <div class="col-6">
                             <input type="text" id="posCustomerName" value="@Model.PrefillCustomerName"
@@ -156,10 +160,7 @@
                         <span class="text-muted">Giảm giá:</span>
                         <strong class="text-success" id="posDiscount">0 ₫</strong>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center border-top pt-1">
-                        <span class="fw-bold">TỔNG THANH TOÁN:</span>
-                        <span class="fs-4 fw-bold text-coffee" id="posTotal">0 ₫</span>
-                    </div>
+
                 </div>
 
                 <!-- Phương thức thanh toán + Tính tiền thừa / QR -->
@@ -184,8 +185,8 @@
                     </div>
                     <div class="col-6 pt-3">
                         <div class="form-check form-switch mt-1">
-                            <input class="form-check-input" type="checkbox" id="posMarkPaid" checked />
-                            <label class="form-check-label small fw-semibold" for="posMarkPaid">Đã thu tiền ngay</label>
+                            <input class="form-check-input" type="checkbox" id="posMarkPaid" />
+                            <label class="form-check-label small fw-semibold" for="posMarkPaid">Tôi đã nhận tiền</label>
                         </div>
                     </div>
                 </div>
@@ -230,9 +231,15 @@
                     </button>
                 </div>
 
-                <button type="button" id="posSubmitBtn" class="btn btn-accent text-white fw-bold staff-touch-btn w-100 fs-6 mt-1">
-                    <i class="bi bi-check2-circle me-1"></i>XÁC NHẬN &amp; IN HÓA ĐƠN
+                <div class="position-sticky bottom-0 bg-white py-2 border-top" style="z-index:2">
+                    <div class="d-flex justify-content-between align-items-center border-top pt-1">
+                        <span class="fw-bold">TỔNG THANH TOÁN:</span>
+                        <span class="fs-4 fw-bold text-coffee" id="posTotal">0 ₫</span>
+                    </div>
+                    <button type="button" id="posSubmitBtn" class="btn btn-accent text-white fw-bold staff-touch-btn w-100 fs-6 mt-1">
+                    <i class="bi bi-check2-circle me-1"></i>Tạo đơn chưa thu
                 </button>
+                </div>
             </div>
         </div>
     </div>

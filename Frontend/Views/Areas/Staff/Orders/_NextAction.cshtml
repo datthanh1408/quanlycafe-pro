@@ -1,0 +1,8 @@
+@model OrderStatus
+@(Model switch
+{
+    OrderStatus.Brewing => "Bắt đầu pha chế",
+    OrderStatus.Delivering => "Bàn giao cho người giao hàng",
+    OrderStatus.Completed => "Hoàn thành đơn",
+    _ => $"Chuyển sang {Model.GetDisplayName()}"
+})

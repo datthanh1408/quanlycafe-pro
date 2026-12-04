@@ -5,6 +5,7 @@
     ViewData["Title"] = "Quản lý Nhân sự";
 }
 
+<nav class="nav nav-tabs mb-3" aria-label="Tài khoản"><a class="nav-link active" href="/admin/employees">Nhân viên</a><a class="nav-link " href="/admin/customers">Khách hàng</a></nav>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
         <h4 class="fw-bold mb-1 text-coffee"><i class="bi bi-person-badge-fill me-2"></i>Quản lý Nhân sự</h4>
@@ -33,7 +34,6 @@
                     <th class="ps-3">Nhân viên</th>
                     <th>Vai trò &amp; Vị trí</th>
                     <th>Ngày vào làm / TT</th>
-                    <th>Phạm vi quyền hạn</th>
                     <th class="text-center">Tài khoản</th>
                     <th class="text-end pe-3">Thao tác</th>
                 </tr>
@@ -74,20 +74,6 @@
                             <div>@FormatHelper.DateTimeVn(emp.HireDate, "dd/MM/yyyy")</div>
                             <span class="badge bg-light text-dark border">@emp.WorkStatus</span>
                         </td>
-                        <td style="max-width: 340px;">
-                            @if (emp.Role == AppRoles.Admin)
-                            {
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                    <i class="bi bi-stars me-1"></i>Toàn quyền Quản trị hệ thống
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-cream text-coffee border">
-                                    <i class="bi bi-check2-all me-1"></i>Toàn quyền Vận hành (POS • Bàn • Đơn • In Bill)
-                                </span>
-                            }
-                        </td>
                         <td class="text-center">
                             @if (emp.IsActive)
                             {
@@ -112,11 +98,11 @@
                                     <i class="bi bi-pencil-square text-coffee"></i> Sửa
                                 </button>
 
-                                <button type="button" class="btn btn-sm btn-light border btn-reset-pwd"
+                                <details><summary class="btn btn-sm btn-outline-secondary">Tài khoản</summary><button type="button" class="btn btn-sm btn-light border btn-reset-pwd"
                                         data-id="@emp.Id"
                                         data-name="@emp.FullName"
                                         title="Cấp lại mật khẩu tạm thời">
-                                    <i class="bi bi-key text-warning"></i>
+                                    Đặt lại mật khẩu
                                 </button>
 
                                 <form method="post" action="/admin/employees/toggle-lock" class="d-inline"
@@ -126,9 +112,9 @@
                                     <button type="submit" class="btn btn-sm btn-light border @(emp.IsActive ? "text-danger" : "text-success")"
                                             disabled="@(isSelf || isLastActiveAdmin)"
                                             title="@(isSelf ? "Không thể tự khóa chính mình" : (isLastActiveAdmin ? "Không thể khóa Admin cuối cùng" : (emp.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản")))">
-                                        <i class="bi @(emp.IsActive ? "bi-lock-fill" : "bi-unlock-fill")"></i>
+                                        @(emp.IsActive ? "Khóa" : "Mở khóa")
                                     </button>
-                                </form>
+                                </form></details>
                             </div>
                         </td>
                     </tr>

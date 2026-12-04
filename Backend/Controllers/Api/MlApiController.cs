@@ -19,7 +19,7 @@ public class MlApiController : ControllerBase
     }
 
     [HttpGet("forecast-revenue")]
-    [Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = $"{AppRoles.Admin},{AppRoles.Staff}")]
+    [Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = AppRoles.Admin)]
     [ProducesResponseType(typeof(RevenueForecastResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -54,7 +54,7 @@ public class MlApiController : ControllerBase
     }
 
     [HttpPost("retrain")]
-    [Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = $"{AppRoles.Admin},{AppRoles.Staff}")]
+    [Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = AppRoles.Admin)]
     [ProducesResponseType(typeof(MlRetrainResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

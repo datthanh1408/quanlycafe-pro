@@ -34,6 +34,22 @@ public class CustomersController : Controller
         _shiftService = shiftService;
     }
 
+    [HttpGet("/staff/customers/lookup")]
+    public async Task<IActionResult> Lookup(string? q)
+    {
+        var term = q?.Trim();
+        if (term == null || term.Length < 2) return Json(Array.Empty<object>());
+        var customers = await (from user in _db.Users.AsNoTracking()
+                               join member in _db.UserRoles on user.Id equals member.UserId
+                               join role in _db.Roles on member.RoleId equals role.Id
+                               where role.Name == AppRoles.Customer && !user.IsDeleted && user.IsActive &&
+                                   (user.FullName.Contains(term) || (user.Phone ?? user.PhoneNumber ?? "").Contains(term))
+                               orderby user.FullName, user.Id
+                               select new { name = user.FullName, phone = user.Phone ?? user.PhoneNumber })
+                              .Take(8).ToListAsync();
+        return Json(customers);
+    }
+
     [HttpGet("/staff/customers")]
     public async Task<IActionResult> Index(string? q = null, int page = 1)
     {

@@ -85,6 +85,11 @@
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
+            <details>
+                <summary class="btn btn-outline-secondary">
+                    <i class="bi bi-sliders me-1"></i>Điều chỉnh đơn
+                </summary>
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
             <!-- 3. Admin Lùi 1 bước (Rollback kèm lý do bắt buộc) -->
             @if (Model.RollbackStatus.HasValue)
             {
@@ -108,6 +113,8 @@
                     <i class="bi bi-arrow-return-left me-1"></i>Hoàn tiền / Void đơn Hoàn thành
                 </button>
             }
+                </div>
+            </details>
         </div>
     </div>
 </div>

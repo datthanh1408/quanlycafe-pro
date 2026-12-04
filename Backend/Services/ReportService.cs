@@ -30,7 +30,7 @@ public class DashboardSummaryDto
 public interface IReportService
 {
     Task<DashboardSummaryDto> GetAdminSummaryAsync(DateTime fromUtc, DateTime toUtc);
-    Task<byte[]> ExportOrdersExcelAsync(DateTime? fromUtc, DateTime? toUtc, OrderStatus? status);
+    Task<byte[]> ExportOrdersExcelAsync(DateTime? fromUtc, DateTime? toUtc, OrderStatus? status, string? search = null, PaymentStatus? paymentStatus = null, OrderType? orderType = null, string? staffId = null);
     Task<byte[]> ExportComprehensiveReportExcelAsync(DateTime fromUtc, DateTime toUtc);
 }
 
@@ -169,7 +169,7 @@ public class ReportService : IReportService
         };
     }
 
-    public async Task<byte[]> ExportOrdersExcelAsync(DateTime? fromUtc, DateTime? toUtc, OrderStatus? status)
+    public async Task<byte[]> ExportOrdersExcelAsync(DateTime? fromUtc, DateTime? toUtc, OrderStatus? status, string? search = null, PaymentStatus? paymentStatus = null, OrderType? orderType = null, string? staffId = null)
     {
         var query = _db.Orders
             .AsNoTracking()
@@ -178,6 +178,14 @@ public class ReportService : IReportService
             .Include(o => o.Items)
             .AsQueryable();
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(o => o.Code.Contains(term) || o.CustomerName.Contains(term) || (o.Phone != null && o.Phone.Contains(term)));
+        }
+        if (paymentStatus.HasValue) query = query.Where(o => o.PaymentStatus == paymentStatus);
+        if (orderType.HasValue) query = query.Where(o => o.OrderType == orderType);
+        if (!string.IsNullOrWhiteSpace(staffId)) query = query.Where(o => o.StaffId == staffId);
         if (fromUtc.HasValue) query = query.Where(o => o.CreatedAt >= fromUtc.Value);
         if (toUtc.HasValue) query = query.Where(o => o.CreatedAt <= toUtc.Value);
         if (status.HasValue) query = query.Where(o => o.Status == status.Value);

@@ -21,7 +21,7 @@
 
 <div class="row g-4">
     <!-- Cột trái: Form Thêm / Sửa Mã khuyến mãi -->
-    <div class="col-12 col-xl-4">
+    <details class="col-12" open="@(isEditing || !ViewData.ModelState.IsValid)"><summary class="btn btn-coffee mb-2">@(isEditing ? "Sửa khuyến mãi" : "Tạo khuyến mãi")</summary>
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom py-3">
                 <h6 class="fw-bold mb-0">
@@ -116,10 +116,9 @@
                 </form>
             </div>
         </div>
-    </div>
-
+    </details>
     <!-- Cột phải: Bảng danh sách Mã khuyến mãi -->
-    <div class="col-12 col-xl-8">
+    <div class="col-12">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h6 class="fw-bold mb-0">Danh sách Khuyến mãi (@Model.Promotions.Count)</h6>

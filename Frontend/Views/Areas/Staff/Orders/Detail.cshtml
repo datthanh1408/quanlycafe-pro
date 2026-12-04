@@ -5,15 +5,6 @@
     ViewData["Title"] = $"Chi tiết đơn {o.Code}";
     var currentFlowIndex = Model.StatusFlow.IndexOf(o.Status);
 
-    string GetForwardButtonLabel(OrderStatus next) => next switch
-    {
-        OrderStatus.Confirmed => "Xác nhận tiếp nhận đơn",
-        OrderStatus.Brewing => "Bắt đầu Pha chế (Trừ kho tự động)",
-        OrderStatus.Ready => "Báo món Sẵn sàng nhận",
-        OrderStatus.Delivering => "Bàn giao Shipper Đang giao",
-        OrderStatus.Completed => "Hoàn thành & Đóng đơn hàng",
-        _ => $"Chuyển sang {next.GetDisplayName()}"
-    };
 }
 
 <!-- Thanh điều hướng đầu trang -->
@@ -320,7 +311,7 @@
                         </div>
                         <button type="button" class="btn btn-secondary staff-touch-btn w-100" disabled>
                             <i class="bi bi-lock-fill"></i>
-                            <span>@GetForwardButtonLabel(nextStatus)</span>
+                            <span><partial name="_NextAction" model="nextStatus" /></span>
                         </button>
                     }
                     else
@@ -333,7 +324,7 @@
                             <button type="submit" class="btn text-white staff-touch-btn w-100 shadow-sm fs-6"
                                     style="background-color: @nextStatus.GetBadgeColor();">
                                 <i class="bi bi-arrow-right-circle-fill fs-5"></i>
-                                <span>@GetForwardButtonLabel(nextStatus)</span>
+                                <span><partial name="_NextAction" model="nextStatus" /></span>
                             </button>
                         </form>
                     }

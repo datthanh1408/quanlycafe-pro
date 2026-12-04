@@ -9,7 +9,7 @@ namespace CoffeeShop.Controllers.Api;
 [ApiController]
 [Route("api/v1/dashboard")]
 [Produces("application/json")]
-[Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = $"{AppRoles.Admin},{AppRoles.Staff}")]
+[Authorize(AuthenticationSchemes = ApiAuthSchemes.JwtOrCookie, Roles = AppRoles.Admin)]
 public class DashboardApiController : ControllerBase
 {
     private readonly IReportService _reportService;

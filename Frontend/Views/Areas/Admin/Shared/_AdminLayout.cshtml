@@ -52,7 +52,7 @@
             <nav class="py-2 flex-grow-1 overflow-auto">
                 <div class="admin-nav-group">Vận hành</div>
                 <a href="/admin/dashboard" class="admin-nav-link @(path.Contains("/admin/dashboard") ? "active" : "")">
-                    <i class="bi bi-speedometer2 fs-5"></i> <span class="nav-label">Dashboard Tổng quan</span>
+                    <i class="bi bi-speedometer2 fs-5"></i> <span class="nav-label">Tổng quan</span>
                 </a>
                 <a href="/admin/orders" class="admin-nav-link @(path.Contains("/admin/orders") ? "active" : "")">
                     <i class="bi bi-receipt-cutoff fs-5"></i>
@@ -60,12 +60,12 @@
                     <span class="badge rounded-pill bg-warning text-dark nav-label" data-staff-pending-badge style="display: @(pendingCount > 0 ? "inline-block" : "none")">@pendingCount</span>
                 </a>
                 <a href="/admin/tables" class="admin-nav-link @(path.Contains("/admin/tables") ? "active" : "")">
-                    <i class="bi bi-box-fill fs-5"></i> <span class="nav-label">Sơ đồ Bàn 3D</span>
+                    <i class="bi bi-box-fill fs-5"></i> <span class="nav-label">Cấu hình bàn</span>
                 </a>
 
                 <div class="admin-nav-group">Thực đơn &amp; Kho</div>
                 <a href="/admin/products" class="admin-nav-link @(path.Contains("/admin/products") || path.Contains("/admin/categories") || path.Contains("/admin/toppings") ? "active" : "")">
-                    <i class="bi bi-cup-straw fs-5"></i> <span class="nav-label">Thực đơn &amp; Công thức</span>
+                    <i class="bi bi-cup-straw fs-5"></i> <span class="nav-label">Thực đơn</span>
                 </a>
                 <a href="/admin/inventory" class="admin-nav-link @(path.Contains("/admin/inventory") ? "active" : "")">
                     <i class="bi bi-boxes fs-5"></i>
@@ -76,15 +76,13 @@
                     }
                 </a>
 
-                <div class="admin-nav-group">Kinh doanh &amp; Hệ thống</div>
+
                 <a href="/admin/promotions" class="admin-nav-link @(path.Contains("/admin/promotions") ? "active" : "")">
                     <i class="bi bi-ticket-perforated-fill fs-5"></i> <span class="nav-label">Khuyến mãi</span>
                 </a>
-                <a href="/admin/employees" class="admin-nav-link @(path.Contains("/admin/employees") ? "active" : "")">
-                    <i class="bi bi-person-badge-fill fs-5"></i> <span class="nav-label">Quản lý Nhân sự</span>
-                </a>
-                <a href="/admin/customers" class="admin-nav-link @(path.Contains("/admin/customers") ? "active" : "")">
-                    <i class="bi bi-people-fill fs-5"></i> <span class="nav-label">Khách hàng</span>
+                <div class="admin-nav-group">Quản trị</div>
+                <a href="/admin/employees" class="admin-nav-link @((path.Contains("/admin/employees") || path.Contains("/admin/customers")) ? "active" : "")">
+                    <i class="bi bi-person-badge-fill fs-5"></i> <span class="nav-label">Tài khoản</span>
                 </a>
                 <a href="/admin/reports" class="admin-nav-link @(path.Contains("/admin/reports") ? "active" : "")">
                     <i class="bi bi-bar-chart-line-fill fs-5"></i> <span class="nav-label">Báo cáo &amp; Excel</span>
@@ -99,7 +97,7 @@
 
             <div class="p-3 border-top border-secondary border-opacity-25 d-grid gap-2">
                 <a href="/staff/pos" class="btn btn-sm btn-accent text-white">
-                    <i class="bi bi-calculator"></i> <span class="nav-label ms-1">Mở Quầy POS</span>
+                    <i class="bi bi-calculator"></i> <span class="nav-label ms-1">Sang quầy</span>
                 </a>
                 <a href="/" class="btn btn-sm btn-outline-light">
                     <i class="bi bi-globe2"></i> <span class="nav-label ms-1">Trang Khách 3D</span>

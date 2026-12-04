@@ -104,21 +104,27 @@
                                 }
                             </td>
                             <td class="small py-2">
-                                @if (!string.IsNullOrWhiteSpace(log.OldValues))
+                                @if (!string.IsNullOrWhiteSpace(log.OldValues) || !string.IsNullOrWhiteSpace(log.NewValues))
                                 {
-                                    <div class="mb-1">
-                                        <span class="badge bg-secondary-subtle text-secondary me-1">Cũ</span>
-                                        <code class="text-secondary text-break">@log.OldValues</code>
-                                    </div>
+                                    <details>
+                                        <summary class="text-coffee fw-semibold" style="cursor:pointer;">Chi tiết</summary>
+                                        @if (!string.IsNullOrWhiteSpace(log.OldValues))
+                                        {
+                                            <div class="mb-1 mt-1">
+                                                <span class="badge bg-secondary-subtle text-secondary me-1">Cũ</span>
+                                                <code class="text-secondary text-break">@log.OldValues</code>
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(log.NewValues))
+                                        {
+                                            <div class="mt-1">
+                                                <span class="badge bg-success-subtle text-success me-1">Mới</span>
+                                                <code class="text-dark text-break">@log.NewValues</code>
+                                            </div>
+                                        }
+                                    </details>
                                 }
-                                @if (!string.IsNullOrWhiteSpace(log.NewValues))
-                                {
-                                    <div>
-                                        <span class="badge bg-success-subtle text-success me-1">Mới</span>
-                                        <code class="text-dark text-break">@log.NewValues</code>
-                                    </div>
-                                }
-                                @if (string.IsNullOrWhiteSpace(log.OldValues) && string.IsNullOrWhiteSpace(log.NewValues))
+                                else
                                 {
                                     <span class="text-muted">-</span>
                                 }

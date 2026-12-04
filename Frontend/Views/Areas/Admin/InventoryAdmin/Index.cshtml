@@ -20,6 +20,9 @@
     </div>
 </div>
 
+@{ var showHistory = new[] { "history", "ingredientId", "type", "fromDate", "toDate", "page" }.Any(k => Context.Request.Query.ContainsKey(k)); }
+<nav class="nav nav-tabs mb-3"><a class="nav-link @(!showHistory ? "active" : "")" href="/admin/inventory">Tồn hiện tại</a><a class="nav-link @(showHistory ? "active" : "")" href="/admin/inventory?history=1">Lịch sử</a></nav>
+<section hidden="@showHistory">
 <!-- Phần 1: Tìm kiếm & Danh sách Nguyên liệu -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom py-3">
@@ -107,6 +110,7 @@
                             </td>
                             <td class="text-end pe-3">
                                 <div class="d-inline-flex gap-1">
+                                    <a href="/admin/inventory?ingredientId=@ing.Id" class="btn btn-sm btn-light">Lịch sử</a>
                                     <button type="button" class="btn btn-sm btn-success py-1 px-2 btn-quick-tx"
                                             data-id="@ing.Id" data-name="@ing.Name" data-unit="@ing.Unit" data-stock="@ing.StockQty.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" data-type="Import"
                                             title="Nhập kho nguyên liệu này">
@@ -144,6 +148,7 @@
     </div>
 </div>
 
+</section><section hidden="@(!showHistory)">
 <!-- Phần 2: Lịch sử Biến động Kho (StockTransactions) -->
 <div class="card border-0 shadow-sm" id="stockHistorySection">
     <div class="card-header bg-white border-bottom py-3">
@@ -257,6 +262,7 @@
     </div>
 </div>
 
+</section>
 <!-- Modal 1: Thêm / Sửa Nguyên liệu -->
 <div class="modal fade" id="ingredientModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">

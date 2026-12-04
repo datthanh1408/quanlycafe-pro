@@ -4,7 +4,7 @@
     var store = await SettingService.GetStoreSettingsAsync();
     var pendingCount = DbContext.Orders.Count(o => o.Status == OrderStatus.Pending);
     var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
-    bool isUtilityActive = path.Contains("/staff/reservations") || path.Contains("/staff/customers") || path.Contains("/staff/availability");
+    bool isUtilityActive = path.Contains("/staff/customers") || path.Contains("/staff/availability");
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -53,19 +53,15 @@
                         <i class="bi bi-receipt-cutoff"></i> <span>Đơn hàng</span>
                         <span class="badge rounded-pill bg-warning text-dark ms-1" data-staff-pending-badge style="display: @(pendingCount > 0 ? "inline-block" : "none")">@pendingCount</span>
                     </a>
-                    <a href="/staff/tables" class="btn staff-touch-btn btn-sm @(path.Contains("/staff/tables") ? "btn-coffee" : "btn-outline-light border-0")">
-                        <i class="bi bi-box-fill"></i> <span>Sơ đồ Bàn 3D</span>
+                    <a href="/staff/tables" class="btn staff-touch-btn btn-sm @((path.Contains("/staff/tables") || path.Contains("/staff/reservations")) ? "btn-coffee" : "btn-outline-light border-0")">
+                        <i class="bi bi-box-fill"></i> <span>Bàn</span>
                     </a>
                     <div class="dropdown">
                         <button type="button" class="btn staff-touch-btn btn-sm dropdown-toggle @(isUtilityActive ? "btn-coffee" : "btn-outline-light border-0")" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-three-dots"></i> <span>Tiện ích</span>
                         </button>
                         <ul class="dropdown-menu shadow border-0 rounded-3">
-                            <li>
-                                <a class="dropdown-item py-2 @(path.Contains("/staff/reservations") ? "active bg-coffee text-white" : "")" href="/staff/reservations">
-                                    <i class="bi bi-calendar-check me-2"></i>Lịch đặt bàn
-                                </a>
-                            </li>
+                            
                             <li>
                                 <a class="dropdown-item py-2 @(path.Contains("/staff/customers") ? "active bg-coffee text-white" : "")" href="/staff/customers">
                                     <i class="bi bi-people-fill me-2"></i>Khách hàng
@@ -81,25 +77,28 @@
                 </nav>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-light dropdown-toggle" data-bs-toggle="dropdown">Tài khoản</button>
+                <div class="dropdown-menu dropdown-menu-end p-2">
                 @if (User.IsInRole(AppRoles.Admin))
                 {
-                    <a href="/admin/dashboard" class="btn btn-sm btn-outline-warning">
+                    <a href="/admin/dashboard" class="dropdown-item">
                         <i class="bi bi-shield-check"></i> Admin
                     </a>
                 }
-                <a href="/" class="btn btn-sm btn-outline-light" title="Xem trang khách hàng">
-                    <i class="bi bi-globe2"></i>
+                <a href="/" class="dropdown-item" title="Trang khách">
+                    Trang khách
                 </a>
-                <a href="/staff/profile" class="btn btn-sm @(path.Contains("/staff/profile") ? "btn-coffee" : "btn-outline-light")">
+                <a href="/staff/profile" class="dropdown-item">
                     <i class="bi bi-person-badge me-1"></i> @(User.Identity?.Name?.Split('@')[0])
                 </a>
                 <form method="post" action="/logout" class="m-0">
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-sm btn-danger" title="Đăng xuất" style="min-height: 38px;">
-                        <i class="bi bi-box-arrow-right"></i>
+                    <button type="submit" class="dropdown-item text-danger" title="Đăng xuất" style="min-height: 38px;">
+                        Đăng xuất
                     </button>
                 </form>
+                </div>
             </div>
         </div>
     </header>

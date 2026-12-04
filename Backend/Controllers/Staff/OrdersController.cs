@@ -74,7 +74,7 @@ public class OrdersController : Controller
         OrderStatus? status = null,
         string? q = null,
         DateTime? date = null,
-        int page = 1)
+        int page = 1, bool history = false)
     {
         const int pageSize = 12;
         page = Math.Max(1, page);
@@ -114,7 +114,8 @@ public class OrdersController : Controller
 
         var filteredQuery = status.HasValue
             ? baseQuery.Where(o => o.Status == status.Value)
-            : baseQuery;
+            : history ? baseQuery.Where(o => o.Status == OrderStatus.Completed || o.Status == OrderStatus.Cancelled)
+                      : baseQuery.Where(o => o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled);
 
         var totalItems = await filteredQuery.CountAsync();
 
@@ -145,7 +146,9 @@ public class OrdersController : Controller
             RowVersionBase64 = o.RowVersion.Length > 0 ? Convert.ToBase64String(o.RowVersion) : null
         }).ToList();
 
+        ViewData["History"] = history;
         var queryParts = new List<string>();
+        if (history) queryParts.Add("history=true");
         if (status.HasValue) queryParts.Add($"status={status.Value}");
         if (!string.IsNullOrWhiteSpace(cleanQ)) queryParts.Add($"q={Uri.EscapeDataString(cleanQ)}");
         if (!string.IsNullOrWhiteSpace(dateStr)) queryParts.Add($"date={dateStr}");

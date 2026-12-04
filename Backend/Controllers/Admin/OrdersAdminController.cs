@@ -142,16 +142,25 @@ public class OrdersAdminController : Controller
     }
 
     [HttpGet("/admin/orders/export-excel")]
-    public async Task<IActionResult> ExportExcel(DateTime? fromDate = null, DateTime? toDate = null, OrderStatus? status = null)
+    public async Task<IActionResult> ExportExcel(DateTime? fromDate = null, DateTime? toDate = null, OrderStatus? status = null, string? search = null, PaymentStatus? paymentStatus = null, OrderType? orderType = null, string? staffId = null)
     {
         DateTime? fromUtc = fromDate.HasValue ? FormatHelper.VnDateToUtcStart(fromDate.Value.Date) : null;
         DateTime? toUtc = toDate.HasValue ? FormatHelper.VnDateToUtcStart(toDate.Value.Date.AddDays(1)).AddTicks(-1) : null;
 
-        var bytes = await _reportService.ExportOrdersExcelAsync(fromUtc, toUtc, status);
+        var bytes = await _reportService.ExportOrdersExcelAsync(fromUtc, toUtc, status, search, paymentStatus, orderType, staffId);
         var fileName = $"DonHang_DatMocCoffee_{FormatHelper.VnNow():yyyyMMdd_HHmm}.xlsx";
 
         await _auditService.LogAsync("ExportOrdersExcel", "Order", null, null,
-            new { FromDate = fromDate?.ToString("yyyy-MM-dd"), ToDate = toDate?.ToString("yyyy-MM-dd"), Status = status?.ToString() });
+            new
+            {
+                FromDate = fromDate?.ToString("yyyy-MM-dd"),
+                ToDate = toDate?.ToString("yyyy-MM-dd"),
+                Status = status?.ToString(),
+                Search = search,
+                PaymentStatus = paymentStatus?.ToString(),
+                OrderType = orderType?.ToString(),
+                StaffId = staffId
+            });
 
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
