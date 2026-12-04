@@ -41,22 +41,22 @@
 
             <div class="col-lg-7">
                 <div class="three-hero-stage" id="heroCafe3DStage">
-                    <!-- Điều khiển góc quay Camera 3D & Ánh sáng Ngày/Đêm -->
+                    <div id="heroFloorTooltip" class="three-tooltip"></div>
+                    <!-- Điều khiển góc quay Camera 3D đồng bộ với Sơ đồ Bàn 3D -->
                     <div class="three-canvas-overlay top-0 start-0 end-0 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div class="d-flex flex-wrap gap-1">
-                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="overview">Toàn cảnh</button>
-                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="bar">Quầy Bar</button>
-                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="floor1">Tầng 1</button>
-                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="floor2">Tầng 2</button>
-                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="garden">Sân vườn</button>
+                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="ALL">Toàn quán</button>
+                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="Tầng 1">Tầng 1</button>
+                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="Tầng 2">Tầng 2</button>
+                            <button type="button" class="btn btn-sm btn-dark bg-opacity-75 border-secondary interactive-pill" data-zone-cam="Sân vườn">Sân vườn</button>
                         </div>
-                        <button type="button" id="btnToggle3DMood" class="btn btn-sm btn-warning text-dark fw-semibold interactive-pill">
-                            <i class="bi bi-moon-stars-fill me-1"></i> Chế độ Đêm
-                        </button>
+                        <a href="/reservation" class="btn btn-sm btn-warning text-dark fw-semibold interactive-pill">
+                            <i class="bi bi-calendar2-check-fill me-1"></i> Đặt bàn ngay
+                        </a>
                     </div>
 
                     <div class="three-canvas-overlay bottom-0 start-0 end-0 p-2 px-3 d-flex justify-content-between align-items-center small text-white-50" style="background: linear-gradient(transparent, rgba(0,0,0,0.65));">
-                        <span><i class="bi bi-mouse2 me-1"></i> Kéo chuột / chạm để xoay 360° • Cuộn để thu phóng</span>
+                        <span><i class="bi bi-hand-index-thumb me-1"></i> Chạm bàn để đặt chỗ • Kéo để xoay 360° • Cuộn để thu phóng</span>
                         <span class="d-none d-sm-inline">
                             <span class="badge rounded-pill" style="background:#10B981;">Trống</span>
                             <span class="badge rounded-pill" style="background:#F59E0B;">Có khách</span>
@@ -200,22 +200,24 @@
 
 @section Scripts {
     <script type="module">
-        import { initCafeHero3D } from '/js/three-cafe-hero.js';
+        import { initFloorPlan3D } from '/js/three-floorplan.js';
 
         const tablesData = @Html.Raw(tablesJson);
-        const hero3D = initCafeHero3D('heroCafe3DStage', tablesData);
+        const hero3D = initFloorPlan3D({
+            containerId: 'heroCafe3DStage',
+            tooltipId: 'heroFloorTooltip',
+            tables: tablesData,
+            editable: false,
+            onlySelectAvailable: false,
+            onSelectTable: (tbl) => {
+                window.location.href = '/reservation?tableId=' + tbl.id;
+            }
+        });
 
         document.querySelectorAll('[data-zone-cam]').forEach(btn => {
             btn.addEventListener('click', () => {
-                hero3D?.flyToZone(btn.dataset.zoneCam);
+                hero3D?.focusZone(btn.dataset.zoneCam);
             });
-        });
-
-        document.getElementById('btnToggle3DMood')?.addEventListener('click', (e) => {
-            const isNight = hero3D?.toggleNightMode();
-            e.currentTarget.innerHTML = isNight
-                ? '<i class="bi bi-sun-fill me-1"></i> Chế độ Ngày'
-                : '<i class="bi bi-moon-stars-fill me-1"></i> Chế độ Đêm';
         });
     </script>
 }

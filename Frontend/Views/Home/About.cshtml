@@ -24,15 +24,26 @@
             </div>
         </div>
         <div class="col-lg-6">
-            <div class="three-hero-stage" id="aboutCafe3D" style="height: 390px;"></div>
+            <div class="three-hero-stage" id="aboutCafe3D" style="height: 390px;">
+                <div id="aboutFloorTooltip" class="three-tooltip"></div>
+            </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <script type="module">
-        import { initCafeHero3D } from '/js/three-cafe-hero.js';
-        initCafeHero3D('aboutCafe3D', @Html.Raw(tablesJson));
+        import { initFloorPlan3D } from '/js/three-floorplan.js';
+        initFloorPlan3D({
+            containerId: 'aboutCafe3D',
+            tooltipId: 'aboutFloorTooltip',
+            tables: @Html.Raw(tablesJson),
+            editable: false,
+            onlySelectAvailable: false,
+            onSelectTable: (tbl) => {
+                window.location.href = '/reservation?tableId=' + tbl.id;
+            }
+        });
     </script>
 }
 
