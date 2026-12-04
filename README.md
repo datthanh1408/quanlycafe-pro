@@ -25,29 +25,85 @@ Website quản lý quán cà phê đa kênh (**Khách hàng – Nhân viên POS 
 
 ## 2. Cấu trúc dự án & Luồng hoạt động
 
-### Sơ đồ cấu trúc dự án (3 trụ cột: `Database – Backend – Frontend`)
+### Sơ đồ cấu trúc dự án chi tiết
 
-```mermaid
-flowchart LR
-    Root["quanlycafe-pro"] --> DB["Database/"]
-    Root --> BE["Backend/"]
-    Root --> FE["Frontend/"]
-    Root --> DocTests["docs/ và tests/"]
-
-    DB --> DB1["Context/AppDbContext.cs (22 bảng + Identity)"]
-    DB --> DB2["Entities/ và Migrations/"]
-    DB --> DB3["Seeding/DbInitializer.cs"]
-
-    BE --> BE1["Controllers/ (Customer, Staff, Admin, Api, Realtime)"]
-    BE --> BE2["Services/ (13 Service + ML.NET + SePay)"]
-    BE --> BE3["Helpers/, Models/, Realtime/OrderHub.cs, Security/"]
-
-    FE --> FE1["Views/ (Razor Views và Areas Staff, Admin)"]
-    FE --> FE2["wwwroot/js/ (three-floorplan, three-drink-customizer, pos-app, realtime-hub)"]
-    FE --> FE3["wwwroot/lib/ và images/products/ (22 ảnh JPEG thật)"]
-
-    DocTests --> DT1["docs/ (ERD.md, PERMISSIONS.md, screenshots/)"]
-    DocTests --> DT2["tests/CoffeeShop.Tests/ (24 ca kiểm thử xUnit)"]
+```text
+quanlycafe-pro/
+├── Program.cs                                     # Cấu hình DI, Identity, JWT, SignalR, Proxy HTTPS, Razor Engine & Seed khi khởi động
+├── CoffeeShop.csproj                              # Khai báo .NET 10 Web SDK và toàn bộ gói NuGet (EF Core, ML.NET, ClosedXML, Swagger)
+├── CoffeeShop.slnx                                # Solution gom dự án chính CoffeeShop và dự án kiểm thử CoffeeShop.Tests
+├── Dockerfile                                     # Đóng gói Multi-stage (.NET 10 SDK build -> ASP.NET Core 10 runtime cổng 8080)
+├── appsettings.json / appsettings.Development.json # Chuỗi kết nối SQL Server, cấu hình JWT, cờ Seed và SePay (không chứa key thật)
+├── Properties/launchSettings.json                 # Cấu hình profile chạy thử trên máy cá nhân (port/env)
+│
+├── Database/                                      # === TẦNG DỮ LIỆU & ÁNH XẠ CSDL ===
+│   ├── Context/
+│   │   └── AppDbContext.cs                        # EF Core DbContext: khai báo 22 bảng nghiệp vụ, Fluent API, Unique Index & RowVersion
+│   ├── Entities/
+│   │   ├── IdentityEntities.cs                    # ApplicationUser (hồ sơ, điểm thưởng) & EmployeeProfile (chức vụ nhân viên)
+│   │   ├── CatalogEntities.cs                     # Category, Product, ProductSize, Topping, ProductTopping (cấu hình 3D & menu)
+│   │   ├── InventoryPromoEntities.cs              # Ingredient, Recipe (công thức trừ kho), StockTransaction, Promotion, PromotionUsage
+│   │   ├── OrderEntities.cs                       # Order, OrderItem, OrderItemTopping, OrderStatusHistory, PaymentTransaction (SePay)
+│   │   └── SystemEntities.cs                      # CafeTable (PosX/PosY/Zone), TableReservation, Shift, AuditLog, SystemSetting, PaymentMethodConfig
+│   ├── Migrations/
+│   │   ├── 20261102065850_InitialCreate.cs        # Migration khởi tạo toàn bộ lược đồ CSDL ban đầu
+│   │   └── 20261204114850_AddSePayPaymentTransactions.cs # Migration bổ sung bảng PaymentTransactions & chỉ mục SePayTransactionId
+│   └── Seeding/
+│       ├── DbInitializer.cs                       # Nạp 3 vai trò, tài khoản mẫu, 5 danh mục, 22 món, 14 bàn 3D, nguyên liệu & đơn mẫu
+│       └── SeedArtworkGenerator.cs                # Tạo ảnh SVG dự phòng mặc định (default-drink.svg) nếu thiếu
+│
+├── Backend/                                       # === TẦNG CONTROLLER, NGHIỆP VỤ & BẢO MẬT ===
+│   ├── Controllers/
+│   │   ├── Customer/
+│   │   │   ├── HomeController.cs                  # Trang chủ (/), Giới thiệu (/about), Liên hệ (/contact) & Đặt bàn (/reservation)
+│   │   │   ├── CatalogController.cs               # Thực đơn (/menu), Chi tiết món 3D (/product/{id}) & Quét QR tại bàn (/qr/{code})
+│   │   │   ├── CartCheckoutController.cs          # Giỏ hàng (/cart), Thanh toán (/checkout) & Kết quả QR SePay (/checkout/success/{code})
+│   │   │   ├── CustomerPortalController.cs        # Danh sách đơn (/orders), Chi tiết đơn (/orders/{code}), Hủy/Đặt lại & Hồ sơ (/account)
+│   │   │   ├── AuthController.cs                  # Đăng nhập (/login), Đăng ký (/register), Đổi & Quên mật khẩu
+│   │   │   └── ErrorController.cs                 # Trang báo lỗi tiếng Việt theo HTTP Code (/error/403, /error/404, /error/500)
+│   │   ├── Staff/
+│   │   │   ├── DashboardController.cs             # Tổng quan ca trực & Mở/Đóng ca đối soát tiền (/staff/dashboard)
+│   │   │   ├── PosController.cs                   # Quầy bán hàng POS chạm nhanh & Áp mã giảm giá (/staff/pos)
+│   │   │   ├── OrdersController.cs                # Xử lý đơn 3 bước, Xác nhận thanh toán & In hóa đơn K80/A5 (/staff/orders)
+│   │   │   ├── TablesController.cs                # Điều phối bàn 3D (Chuyển/Gộp/Đổi trạng thái) & Duyệt đặt bàn (/staff/tables)
+│   │   │   └── CustomersController.cs             # Báo hết món (/staff/availability), Tra cứu khách (/staff/customers) & Hồ sơ NV
+│   │   ├── Admin/
+│   │   │   ├── DashboardController.cs             # Dashboard KPI, biểu đồ Chart.js & Dự báo doanh thu ML.NET (/admin/dashboard)
+│   │   │   ├── CatalogAdminController.cs          # CRUD Danh mục, Sản phẩm (Size/Topping/Công thức Recipe) & Topping
+│   │   │   ├── InventoryAdminController.cs        # Quản lý Nguyên liệu, Nhập/Xuất kho & Thẻ kho (/admin/inventory)
+│   │   │   ├── TablesAdminController.cs           # Quản lý Bàn & Lưu tọa độ kéo-thả 3D PosX/PosY/Zone (/admin/tables)
+│   │   │   ├── OrdersAdminController.cs           # Giám sát đơn, Lùi trạng thái/Hoàn tiền, Xem GD SePay & Xuất Excel đơn
+│   │   │   ├── PromotionsAdminController.cs       # Tạo & quản lý Mã khuyến mãi (% / số tiền cố định, ngưỡng đơn, giới hạn lượt)
+│   │   │   ├── UsersAdminController.cs            # Quản lý Nhân viên (tạo/khóa/reset mật khẩu) & Khách hàng tích điểm
+│   │   │   └── ReportsSettingsController.cs       # Báo cáo Excel tổng hợp, Nhật ký AuditLog & Cài đặt quán / SePay (/admin/settings)
+│   │   ├── Api/
+│   │   │   ├── AuthApiController.cs               # POST /api/v1/auth/login & GET /api/v1/auth/me (cấp phát JWT)
+│   │   │   ├── ProductsApiController.cs           # RESTful CRUD Sản phẩm & Danh mục (/api/v1/products)
+│   │   │   ├── OrdersApiController.cs             # RESTful API Đơn hàng (/api/v1/orders)
+│   │   │   ├── TablesApiController.cs             # RESTful API Bàn & Đặt bàn (/api/v1/tables)
+│   │   │   ├── DashboardApiController.cs          # API thống kê tổng quan cho Admin (/api/v1/dashboard/summary)
+│   │   │   ├── MlApiController.cs                 # API Dự báo doanh thu, Gợi ý món, Huấn luyện lại & Chat AI (/api/v1/ml/*)
+│   │   │   └── SePayWebhookController.cs          # Cổng POST /api/webhooks/sepay tiếp nhận biến động số dư tự động từ SePay
+│   │   └── Realtime/RealtimeApiController.cs      # API nội bộ giao diện: /api/realtime/ping, /api/tables/3d, /api/payment/vietqr & status
+│   ├── Services/                                  # 13 Service nghiệp vụ (Order, Pricing, Promotion, Inventory, Table, Shift, Report, Setting, Cart, Audit, VietQr, SePayPayment, MlPrediction)
+│   ├── Models/                                    # ViewModels cho từng khu vực, ApiDtos, MlDtos, DomainEnums & PublicTable3DDto (ẩn thông tin khách khác)
+│   ├── Security/Permissions.cs                    # Định nghĩa vai trò Admin, Staff, Customer & các Policy phân quyền
+│   ├── Realtime/OrderHub.cs                       # SignalR Hub (/hubs/order) tách nhóm StaffAndAdmin và Order_<Code>
+│   └── Helpers/                                   # FormatHelper (tiền VND, giờ VN), ImageUploadHelper & ForwardedHeadersConfigurator (HTTPS Proxy)
+│
+├── Frontend/                                      # === TẦNG GIAO DIỆN & ĐỒ HỌA WEBGL ===
+│   ├── Views/
+│   │   ├── Home/, Catalog/, CartCheckout/, CustomerPortal/, Auth/, Error/ # Các trang Razor cho Khách hàng & xác thực
+│   │   ├── Areas/Staff/ & Areas/Admin/            # Các màn hình nghiệp vụ Nhân viên & Quản trị viên
+│   │   └── Shared/                                # Layout 3 khu vực (_CustomerLayout, _StaffLayout, _AdminLayout) & Partial Views
+│   └── wwwroot/
+│       ├── css/                                   # tokens.css (màu thương hiệu #6F4E37 / #C8782A) & site.css
+│       ├── js/                                    # three-drink-customizer.js (ly 3D), three-floorplan.js (bàn 3D + fallback), pos-app.js, realtime-hub.js
+│       ├── images/                                # products/ (22 ảnh món JPEG tối ưu), vietinbank-qr.jpg & seed/default-drink.svg
+│       └── lib/                                   # Thư viện đóng gói offline: Three.js, OrbitControls, Bootstrap 5.3, Icons, Chart.js, SignalR
+│
+├── docs/                                          # Tài liệu thiết kế (ERD.md, PERMISSIONS.md, ASSUMPTIONS.md, TEST_REPORT.md) & screenshots/
+└── tests/CoffeeShop.Tests/                        # 4 bộ kiểm thử xUnit (24 tests): CoreBusinessRules, MlPrediction, SePayPayment, SecurityAndUxRegression
 ```
 
 ### Luồng hoạt động tổng quát (Đặt món – Đặt bàn – SePay Webhook – Kho)
@@ -75,7 +131,7 @@ sequenceDiagram
     API->>DB: Tự động trừ kho nguyên liệu theo Recipe (Transaction)
 ```
 
-> Sơ đồ thực thể quan hệ chi tiết 22 bảng (ERD) và chỉ mục xem tại [`docs/ERD.md`](docs/ERD.md).
+> Sơ đồ thực thể quan hệ chi tiết 22 bảng (ERD) xem tại [`docs/ERD.md`](docs/ERD.md).
 
 ---
 
@@ -91,15 +147,17 @@ sequenceDiagram
 
 ## 4. Bảng đối chiếu tiêu chí chấm điểm (Môn Lập trình Web Nâng cao)
 
-| Tiêu chí giảng viên | Chức năng & Công nghệ đáp ứng | Minh chứng trong mã nguồn | Đánh giá & Nội dung còn thiếu |
+Bảng dưới đây đối chiếu từng tiêu chí chấm điểm của giảng viên với **mã nguồn thực tế**, **giao diện chạy thật** và **các giới hạn còn tồn tại**:
+
+| Tiêu chí giảng viên | Chức năng & Công nghệ áp dụng | Minh chứng mã nguồn & giao diện (trực tiếp) | Mức độ đáp ứng & Hạn chế thực tế |
 |---|---|---|---|
-| **1. Tên đề tài** | Hệ thống Quản lý Quán Cà phê Đạt Mộc Coffee (`3D WebGL + SePay Webhook + ML.NET`) | `README.md`, `Program.cs` | **Đạt đầy đủ.** |
-| **2. Use Case tổng quát & phân rã** | Phân tách 3 nhóm người dùng (`Customer`, `Staff`, `Admin`) + tác nhân `SePay` | `README.md`, [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) | **Đạt.** Trình bày bằng sơ đồ & bảng trong Markdown (cần xuất file Word/StarUML nếu nộp bản cứng). |
-| **3. Thiết kế CSDL (ERD)** | 22 bảng domain + Identity, khóa ngoại, chỉ mục duy nhất, `RowVersion`, Code-First Migrations | `Database/Entities/*`, `AppDbContext.cs`, [`docs/ERD.md`](docs/ERD.md) | **Đạt đầy đủ.** |
-| **4a / 4b. Phát triển MVC (8,5 điểm)** | Phân tầng `Database – Backend – Frontend`, `Areas` (`Staff`, `Admin`), Razor Views, Validation tiếng Việt, DI Services | `Backend/Controllers/*`, `Backend/Services/*`, `Frontend/Views/*` | **Đạt đầy đủ.** Lưu ý chức năng Quên mật khẩu ở `Development` ghi link ra log, chưa gắn SMTP thật. |
-| **4c. RESTful API & Frontend (10 điểm)** | RESTful API v1 (`/api/v1/*`), JWT Bearer, Swagger UI (`/swagger`), Frontend gọi API (`fetch`) cho lọc món, bàn 3D, chat, SePay | `Backend/Controllers/Api/*`, `Program.cs`, `Menu.cshtml`, `Reservation.cshtml` | **Đạt mức Hybrid MVC + API.** Chưa tách Frontend thành SPA độc lập (*React/Vue*); bản Render Free dùng SQLite nên reset khi khởi động lại container. |
-| **Điểm cộng (+1đ): Mô hình Học máy** | 3 mô hình **ML.NET**: Dự báo doanh thu (`ForecastBySsa`), Gợi ý món (`MatrixFactorization`), Phân loại ý định chat (`SdcaMaximumEntropy`) | `MlPredictionService.cs`, `MlApiController.cs`, `MlPredictionServiceTests.cs` | **Đạt đầy đủ.** Mô hình huấn luyện trên dữ liệu seed và tự cải thiện khi có thêm đơn hàng thật. |
-| **Bảo mật, Kiểm thử & Triển khai** | RBAC 3 vai trò, `PublicTable3DDto` ẩn dữ liệu khách, `ForwardedHeaders` HTTPS, chống trùng SePay & đặt bàn, **24/24** ca xUnit + Render live | `Permissions.cs`, `ForwardedHeadersConfigurator.cs`, `SePayPaymentService.cs`, `tests/CoffeeShop.Tests/*`, `Dockerfile` | **Đạt tốt.** Đã kiểm thử đơn vị, hồi quy và trình duyệt Desktop/Mobile cục bộ; chưa có Load Test (kiểm thử tải). |
+| **1. Tên đề tài** | Xác định rõ phạm vi, tên đề tài và mục tiêu hệ thống: *Quản lý Quán Cà phê 3D Đạt Mộc Coffee (`ASP.NET Core 10 MVC + Three.js + SePay + ML.NET`)*. | - File [`README.md`](README.md)<br>- Swagger metadata tại [`Program.cs`](Program.cs) | **Đạt đầy đủ.** Tên đề tài nhất quán từ tài liệu đến giao diện web và API. |
+| **2. Xác định chức năng hệ thống (Use Case tổng quát & phân rã)** | Phân tách rạch ròi 3 tác nhân con người (`Customer`, `Staff`, `Admin`) và tác nhân ngoài `SePay Webhook`; mỗi vai trò có bảng chức năng, ma trận phân quyền và đường dẫn riêng. | - Mục 3 [`README.md`](README.md)<br>- Ma trận phân quyền [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md)<br>- Chính sách truy cập tại [`Backend/Security/Permissions.cs`](Backend/Security/Permissions.cs) | **Đạt.** Tài liệu đặt trong Markdown; nếu giảng viên yêu cầu nộp file báo cáo Word/StarUML riêng cần xuất sơ đồ ra ảnh đính kèm báo cáo. |
+| **3. Thiết kế CSDL (ERD)** | Thiết kế **22 bảng nghiệp vụ** chuẩn hóa quan hệ 1-1 (`ApplicationUser – EmployeeProfile`), 1-N (`Category – Product`, `Order – OrderItem`, `Order – PaymentTransaction`), N-N (`ProductTopping`); khóa ngoại `Restrict/Cascade`, Unique Index (`Email`, `Code`, `Slug`, `SePayTransactionId`) và `RowVersion` chống xung đột đồng thời. | - Sơ đồ đầy đủ tại [`docs/ERD.md`](docs/ERD.md)<br>- Entities: [`Database/Entities/`](Database/Entities)<br>- Fluent API: [`Database/Context/AppDbContext.cs`](Database/Context/AppDbContext.cs)<br>- Migrations: [`InitialCreate`](Database/Migrations/20261102065850_InitialCreate.cs) & [`AddSePayPaymentTransactions`](Database/Migrations/20261204114850_AddSePayPaymentTransactions.cs) | **Đạt đầy đủ.** Hỗ trợ cả SQL Server (`Local`) và tự động chuyển SQLite khi chạy container Docker Linux. |
+| **4a / 4b. Phát triển theo mô hình MVC (8,5 điểm)** | Phân tách 3 tầng độc lập (**Database – Backend – Frontend**); dùng `Areas` (`Staff`, `Admin`), Razor View Engine tùy biến (`Program.cs`), 13 Service nghiệp vụ tiêm phụ thuộc (`DI`), ASP.NET Core Identity + RBAC (`Admin`/`Staff`/`Customer`), Validation tiếng Việt, Anti-Forgery Token, SignalR thời gian thực (`OrderHub`) và xuất báo cáo Excel `.xlsx` (`ClosedXML`). | - Controllers: [`Customer/`](Backend/Controllers/Customer), [`Staff/`](Backend/Controllers/Staff), [`Admin/`](Backend/Controllers/Admin)<br>- Services lõi: [`OrderService.cs`](Backend/Services/OrderService.cs), [`InventoryService.cs`](Backend/Services/InventoryService.cs), [`PricingService.cs`](Backend/Services/PricingService.cs), [`TableService.cs`](Backend/Services/TableService.cs), [`ReportService.cs`](Backend/Services/ReportService.cs)<br>- Giao diện: [`Frontend/Views/`](Frontend/Views) | **Đạt đầy đủ.** *Hạn chế:* luồng *Quên mật khẩu* ở môi trường `Development` đang ghi liên kết đặt lại ra log console ([`AuthController.cs`](Backend/Controllers/Customer/AuthController.cs)), chưa tích hợp máy chủ gửi email SMTP thật. |
+| **4c. RESTful API & Frontend (10 điểm)** | Cung cấp **6 nhóm RESTful API v1** chuẩn HTTP Verb (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) kèm JSON DTO, tài liệu **Swagger UI** (`/swagger`), xác thực **JWT Bearer** (`/api/v1/auth/login`), và cổng **SePay Webhook**. Frontend tiêu thụ API bằng `fetch` bất đồng bộ (lọc món `/menu`, bản đồ bàn `/reservation`, gợi ý món `/product/{id}`, chat AI, kiểm tra thanh toán SePay) kết hợp **Three.js 3D WebGL** & **2D Fallback**. | - API Controllers: [`AuthApiController.cs`](Backend/Controllers/Api/AuthApiController.cs), [`ProductsApiController.cs`](Backend/Controllers/Api/ProductsApiController.cs), [`OrdersApiController.cs`](Backend/Controllers/Api/OrdersApiController.cs), [`TablesApiController.cs`](Backend/Controllers/Api/TablesApiController.cs), [`DashboardApiController.cs`](Backend/Controllers/Api/DashboardApiController.cs), [`MlApiController.cs`](Backend/Controllers/Api/MlApiController.cs)<br>- API UI nội bộ: [`RealtimeApiController.cs`](Backend/Controllers/Realtime/RealtimeApiController.cs)<br>- Client JS: [`three-drink-customizer.js`](Frontend/wwwroot/js/three-drink-customizer.js), [`three-floorplan.js`](Frontend/wwwroot/js/three-floorplan.js), [`Menu.cshtml`](Frontend/Views/Catalog/Menu.cshtml) | **Đạt mức Hybrid MVC + RESTful API.** *Hạn chế:* Frontend là **Razor MVC kết hợp ES Module Vanilla JS** gọi RESTful API, **chưa tách thành một dự án SPA độc lập** (*React / Angular / Vue*). Trên Render gói Free dùng SQLite nên dữ liệu tạo thêm có thể bị reset khi container ngủ và khởi động lại. |
+| **Điểm cộng (+1 điểm): Sử dụng các mô hình Học máy (`ML.NET`)** | Tích hợp thật **3 mô hình Học máy bằng `Microsoft.ML 4.0.2`**:<br>1. **Dự báo doanh thu 7 ngày (`ForecastBySsa`):** hiển thị biểu đồ & số liệu tại `/admin/dashboard`.<br>2. **Gợi ý món đi kèm (`MatrixFactorization`):** gợi ý "Khách thường gọi kèm" trên `/product/{id}` (ẩn điểm kỹ thuật với khách).<br>3. **Phân loại ý định Chatbot (`SdcaMaximumEntropy`):** trả lời hỏi món, bàn trống, khuyến mãi, giờ mở cửa; hỗ trợ nút **Huấn luyện lại (`POST /api/v1/ml/retrain`)**. | - Cài đặt mô hình: [`MlPredictionService.cs`](Backend/Services/MlPredictionService.cs)<br>- Endpoints: [`MlApiController.cs`](Backend/Controllers/Api/MlApiController.cs)<br>- Giao diện: [`Admin/Dashboard/Index.cshtml`](Frontend/Views/Areas/Admin/Dashboard/Index.cshtml), [`Detail.cshtml`](Frontend/Views/Catalog/Detail.cshtml), [`_CustomerLayout.cshtml`](Frontend/Views/Shared/_CustomerLayout.cshtml)<br>- Kiểm thử: **5/5 ca PASS** tại [`MlPredictionServiceTests.cs`](tests/CoffeeShop.Tests/MlPredictionServiceTests.cs) | **Đạt đầy đủ.** *Lưu ý:* Khi mới khởi tạo DB chưa có nhiều đơn thật, mô hình dùng tập dữ liệu seed ban đầu và tự nâng độ chính xác khi có thêm lịch sử bán hàng. |
+| **Bảo mật, Thanh toán SePay, Kiểm thử & Triển khai** | - **Bảo mật dữ liệu (P1):** DTO riêng `PublicTable3DDto` chặn lộ tên khách đặt bàn & `ActiveOrderId`; SignalR tách kênh công khai & `StaffAndAdmin`; `ForwardedHeadersConfigurator` giữ `HTTPS` khi chuyển hướng sau Proxy Render.<br>- **Thanh toán thật:** `SePayPaymentService` xác thực `Authorization: Apikey`, chuẩn hóa mã `SEVQR CF...`, chống xử lý trùng `SePayTransactionId`, kiểm tra thiếu/đủ tiền.<br>- **Kiểm thử tự động:** **24/24 xUnit tests đạt**, đã kiểm thử trình duyệt thật cả Desktop (`1440×900`), Mobile (`390×844`), bàn phím & tắt WebGL. | - SePay: [`SePayWebhookController.cs`](Backend/Controllers/Api/SePayWebhookController.cs), [`SePayPaymentService.cs`](Backend/Services/SePayPaymentService.cs)<br>- Proxy & Bảo mật: [`ForwardedHeadersConfigurator.cs`](Backend/Helpers/ForwardedHeadersConfigurator.cs)<br>- Bộ Test (`24/24 PASS`): [`CoreBusinessRulesTests.cs`](tests/CoffeeShop.Tests/CoreBusinessRulesTests.cs) (`8`), [`MlPredictionServiceTests.cs`](tests/CoffeeShop.Tests/MlPredictionServiceTests.cs) (`5`), [`SePayPaymentServiceTests.cs`](tests/CoffeeShop.Tests/SePayPaymentServiceTests.cs) (`6`), [`SecurityAndUxRegressionTests.cs`](tests/CoffeeShop.Tests/SecurityAndUxRegressionTests.cs) (`5`)<br>- Container: [`Dockerfile`](Dockerfile) | **Đạt tốt.** Đã kiểm thử đơn vị, hồi quy và luồng trình duyệt cục bộ; chưa thực hiện kiểm thử chịu tải lớn (Load Test). |
 
 ---
 
