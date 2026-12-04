@@ -5,7 +5,9 @@
     const callbacks = {
         onNewOrder: [],
         onStatusChanged: [],
-        onTableChanged: []
+        onTableChanged: [],
+        onOrderPaid: [],
+        onPaymentWarning: []
     };
 
     let connection = null;
@@ -16,6 +18,8 @@
         onNewOrder: (fn) => callbacks.onNewOrder.push(fn),
         onStatusChanged: (fn) => callbacks.onStatusChanged.push(fn),
         onTableChanged: (fn) => callbacks.onTableChanged.push(fn),
+        onOrderPaid: (fn) => callbacks.onOrderPaid.push(fn),
+        onPaymentWarning: (fn) => callbacks.onPaymentWarning.push(fn),
         joinOrderGroup: (orderCode) => {
             if (connection && connection.state === "Connected" && orderCode) {
                 connection.invoke("JoinOrderGroup", orderCode).catch(() => {});
@@ -131,6 +135,28 @@
 
         connection.on("TableStatusChanged", (payload) => {
             callbacks.onTableChanged.forEach(fn => fn(payload));
+        });
+
+        connection.on("OrderPaid", (payload) => {
+            playGentleChime();
+            const amt = payload?.paidAmount != null
+                ? new Intl.NumberFormat("vi-VN").format(Math.round(payload.paidAmount)) + " ₫"
+                : "";
+            window.DatMocRealtime.showToast(
+                `Đã nhận tiền đơn ${payload?.orderCode || ""}`,
+                `${payload?.gateway || "SePay QR"}${amt ? " • " + amt : ""}`,
+                "success"
+            );
+            callbacks.onOrderPaid.forEach(fn => fn(payload));
+        });
+
+        connection.on("OrderPaymentWarning", (payload) => {
+            window.DatMocRealtime.showToast(
+                `Chuyển khoản thiếu (${payload?.orderCode || ""})`,
+                payload?.message || "Số tiền chuyển khoản chưa đủ tổng đơn.",
+                "warning"
+            );
+            callbacks.onPaymentWarning.forEach(fn => fn(payload));
         });
 
         connection.onreconnecting(() => startPollingFallback());

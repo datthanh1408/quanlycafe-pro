@@ -239,7 +239,7 @@
 
 @section Scripts {
     <script type="module">
-        import { initDrinkCustomizer3D } from '/js/three-drink-customizer.js';
+        import { initDrinkCustomizer3D } from '/js/three-drink-customizer.js?v=2';
 
         const drink3D = initDrinkCustomizer3D('drink3DStage', {
             productName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Name)),

@@ -26,6 +26,7 @@ public class RealtimeApiController : ControllerBase
     private readonly IVietQrService _vietQrService;
     private readonly IOrderService _orderService;
     private readonly IHubContext<OrderHub> _hub;
+    private readonly IConfiguration _config;
 
     public RealtimeApiController(
         AppDbContext db,
@@ -33,7 +34,8 @@ public class RealtimeApiController : ControllerBase
         ISettingService settingService,
         IVietQrService vietQrService,
         IOrderService orderService,
-        IHubContext<OrderHub> hub)
+        IHubContext<OrderHub> hub,
+        IConfiguration config)
     {
         _db = db;
         _tableService = tableService;
@@ -41,6 +43,7 @@ public class RealtimeApiController : ControllerBase
         _vietQrService = vietQrService;
         _orderService = orderService;
         _hub = hub;
+        _config = config;
     }
 
     [HttpGet("/api/realtime/ping")]
@@ -102,10 +105,59 @@ public class RealtimeApiController : ControllerBase
         return Ok(payload);
     }
 
+    [HttpGet("/api/payment/status/{orderCode}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetOrderPaymentStatus(string orderCode)
+    {
+        if (string.IsNullOrWhiteSpace(orderCode))
+            return BadRequest(new { found = false });
+
+        var cleanCode = orderCode.Trim().ToUpperInvariant();
+        var order = await _db.Orders
+            .AsNoTracking()
+            .Where(o => o.Code == cleanCode)
+            .Select(o => new
+            {
+                o.Code,
+                o.Status,
+                o.PaymentStatus,
+                o.PaymentMethod,
+                o.PaidAt,
+                o.PaymentConfirmedBy
+            })
+            .FirstOrDefaultAsync();
+
+        if (order == null)
+            return NotFound(new { found = false });
+
+        return Ok(new
+        {
+            found = true,
+            orderCode = order.Code,
+            isPaid = order.PaymentStatus == PaymentStatus.Paid,
+            paymentStatus = order.PaymentStatus.ToString(),
+            paymentStatusText = order.PaymentStatus.GetDisplayName(),
+            paymentMethod = order.PaymentMethod,
+            status = order.Status.ToString(),
+            statusText = order.Status.GetDisplayName(),
+            paidAt = order.PaidAt,
+            paymentConfirmedBy = order.PaymentConfirmedBy
+        });
+    }
+
     [HttpPost("/api/payment/simulate-qr-paid")]
     [AllowAnonymous]
     public async Task<IActionResult> SimulateQrPaid([FromBody] SimulateQrPaymentRequest? req)
     {
+        if (!_config.GetValue<bool>("SePay:AllowDevSimulate"))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                success = false,
+                message = "Chức năng giả lập đã tắt. Hệ thống tự động xác nhận khi nhận tiền qua SePay Webhook."
+            });
+        }
+
         if (req == null || (!req.OrderId.HasValue && string.IsNullOrWhiteSpace(req.OrderCode)))
         {
             return BadRequest(new { success = false, message = "Thiếu mã đơn hàng cần xác nhận QR." });
@@ -134,11 +186,22 @@ public class RealtimeApiController : ControllerBase
             return BadRequest(new { success = false, message = err ?? "Không thể xác nhận thanh toán." });
         }
 
-        await _hub.Clients.All.SendAsync("OrderPaid", new
+        await _hub.Clients.Group($"Order_{order.Code.ToUpperInvariant()}").SendAsync("OrderPaid", new
         {
             orderId = order.Id,
             orderCode = order.Code,
             total = order.Total,
+            paidAmount = order.Total,
+            gateway = "Dev Simulate",
+            paidAt = DateTime.UtcNow
+        });
+        await _hub.Clients.Group(Hubs.OrderHub.StaffGroup).SendAsync("OrderPaid", new
+        {
+            orderId = order.Id,
+            orderCode = order.Code,
+            total = order.Total,
+            paidAmount = order.Total,
+            gateway = "Dev Simulate",
             paidAt = DateTime.UtcNow
         });
 

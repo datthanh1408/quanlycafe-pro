@@ -31,6 +31,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<PaymentMethodConfig> PaymentMethods => Set<PaymentMethodConfig>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -268,6 +269,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<PaymentMethodConfig>(e =>
         {
             e.HasIndex(x => x.Code).IsUnique();
+        });
+
+        // PaymentTransaction (SePay Webhook)
+        builder.Entity<PaymentTransaction>(e =>
+        {
+            e.HasIndex(x => x.SePayTransactionId).IsUnique();
+            e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => x.ProcessedAtUtc);
+            e.Property(x => x.TransferAmount).HasColumnType("decimal(18,0)");
+            e.Property(x => x.Accumulated).HasColumnType("decimal(18,0)");
+
+            e.HasOne(x => x.Order)
+                .WithMany(o => o.PaymentTransactions)
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         // Hỗ trợ chạy Unit Test trên SQLite In-Memory (SQLite không tự sinh kiểu rowversion của SQL Server)

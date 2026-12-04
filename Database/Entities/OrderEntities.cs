@@ -120,6 +120,54 @@ public class Order
 
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
     public ICollection<OrderStatusHistory> StatusHistories { get; set; } = new List<OrderStatusHistory>();
+    public ICollection<PaymentTransaction> PaymentTransactions { get; set; } = new List<PaymentTransaction>();
+}
+
+public class PaymentTransaction
+{
+    public int Id { get; set; }
+
+    public long SePayTransactionId { get; set; }
+
+    [Required, MaxLength(60)]
+    public string Gateway { get; set; } = string.Empty;
+
+    [Required, MaxLength(50)]
+    public string AccountNumber { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string? SubAccount { get; set; }
+
+    [Required, MaxLength(16)]
+    public string TransferType { get; set; } = "in";
+
+    public decimal TransferAmount { get; set; }
+    public decimal? Accumulated { get; set; }
+
+    [MaxLength(50)]
+    public string? ExtractedCode { get; set; }
+
+    [Required, MaxLength(500)]
+    public string TransferContent { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? ReferenceCode { get; set; }
+
+    public DateTime? TransactionDateUtc { get; set; }
+
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+
+    [Required, MaxLength(30)]
+    public string MatchStatus { get; set; } = "Matched";
+
+    [MaxLength(300)]
+    public string? Note { get; set; }
+
+    [MaxLength(4000)]
+    public string? RawPayload { get; set; }
+
+    public DateTime ProcessedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public class OrderItem

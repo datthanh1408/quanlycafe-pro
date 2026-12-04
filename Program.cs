@@ -225,6 +225,7 @@ builder.Services.AddSwaggerGen(options =>
 // 7. Đăng ký toàn bộ Business Services qua Dependency Injection (Mục 3.3)
 builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IVietQrService, VietQrService>();
+builder.Services.AddScoped<ISePayPaymentService, SePayPaymentService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IPricingService, PricingService>();
 builder.Services.AddScoped<IPromotionService, PromotionService>();

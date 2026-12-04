@@ -178,6 +178,7 @@ public class OrdersAdminController : Controller
             .Include(o => o.Items)
                 .ThenInclude(i => i.Toppings)
             .Include(o => o.StatusHistories)
+            .Include(o => o.PaymentTransactions)
             .FirstOrDefaultAsync(o => o.Id == id);
 
         if (order == null)
@@ -208,7 +209,10 @@ public class OrdersAdminController : Controller
             Order = order,
             NextStatus = nextStatus,
             RollbackStatus = rollbackStatus,
-            RowVersionBase64 = Convert.ToBase64String(order.RowVersion)
+            RowVersionBase64 = Convert.ToBase64String(order.RowVersion),
+            PaymentTransactions = order.PaymentTransactions
+                .OrderByDescending(t => t.ProcessedAtUtc)
+                .ToList()
         };
 
         return View("Detail", vm);

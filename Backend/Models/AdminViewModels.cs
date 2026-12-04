@@ -216,6 +216,7 @@ public class OrderAdminDetailViewModel
     public OrderStatus? NextStatus { get; set; }
     public OrderStatus? RollbackStatus { get; set; }
     public string RowVersionBase64 { get; set; } = string.Empty;
+    public List<PaymentTransaction> PaymentTransactions { get; set; } = new();
 }
 
 // =========================================================================
@@ -508,6 +509,12 @@ public class SettingsFormModel
     public string ExistingQrImageUrl { get; set; } = string.Empty;
     public string QrImageUrl => ExistingQrImageUrl;
     public IFormFile? QrImageFile { get; set; }
+
+    public bool UseSePayQr { get; set; } = true;
+    public bool SePayVerifyAccountNumber { get; set; } = false;
+    public bool SePayHasApiKey { get; set; } = false;
+    [MaxLength(200)]
+    public string? SePayApiKey { get; set; }
 
     public string GetBankShortCode()
     {

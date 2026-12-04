@@ -34,6 +34,10 @@ public class StoreSettingsDto
     public string BankAccountNumber { get; set; } = "104878263950";
     public string BankAccountHolder { get; set; } = "VO VAN THANH DAT";
     public string QrImageUrl { get; set; } = "/images/vietinbank-qr.jpg";
+    public bool SePayEnabled { get; set; } = true;
+    public bool UseSePayQr { get; set; } = false;
+    public bool SePayVerifyAccountNumber { get; set; } = false;
+    public bool SePayHasApiKey { get; set; } = false;
     public decimal ShippingFee { get; set; } = 15000;
     public decimal FreeShippingThreshold { get; set; } = 150000;
     public int LoyaltyEarnPerVnd { get; set; } = 10000;
@@ -66,6 +70,13 @@ public class StoreSettingsDto
         var accNo = string.IsNullOrWhiteSpace(BankAccountNumber) ? "104878263950" : BankAccountNumber.Trim();
         var holder = string.IsNullOrWhiteSpace(BankAccountHolder) ? "VO VAN THANH DAT" : BankAccountHolder.Trim().ToUpperInvariant();
         var cleanAmt = (long)Math.Max(0, Math.Round(amount, 0));
+        if (UseSePayQr)
+        {
+            var compactCode = string.IsNullOrWhiteSpace(orderCode)
+                ? "SEVQR DATMOC"
+                : $"SEVQR {orderCode.Trim().Replace("-", "").Replace(" ", "").ToUpperInvariant()}";
+            return $"https://qr.sepay.vn/img?acc={Uri.EscapeDataString(accNo)}&bank={Uri.EscapeDataString(bankCode)}&amount={cleanAmt}&des={Uri.EscapeDataString(compactCode)}&template=compact";
+        }
         var content = string.IsNullOrWhiteSpace(orderCode) ? "DATMOC CAFE" : $"TT {orderCode.Trim()}";
         return $"https://img.vietqr.io/image/{bankCode}-{accNo}-compact2.png?amount={cleanAmt}&addInfo={Uri.EscapeDataString(content)}&accountName={Uri.EscapeDataString(holder)}";
     }

@@ -227,10 +227,13 @@
                                 var previewBank = f.GetBankShortCode();
                                 var previewAcc = string.IsNullOrWhiteSpace(f.BankAccountNumber) ? "104878263950" : f.BankAccountNumber.Trim();
                                 var previewHolder = string.IsNullOrWhiteSpace(f.BankAccountHolder) ? "VO VAN THANH DAT" : f.BankAccountHolder.Trim().ToUpperInvariant();
+                                var previewQrUrl = f.UseSePayQr
+                                    ? $"https://qr.sepay.vn/img?acc={Uri.EscapeDataString(previewAcc)}&bank={Uri.EscapeDataString(previewBank)}&amount=55000&des=SEVQR%20CFDEMO&template=compact"
+                                    : $"https://img.vietqr.io/image/{previewBank}-{previewAcc}-compact2.png?amount=55000&addInfo=TT%20CF-DEMO&accountName={Uri.EscapeDataString(previewHolder)}";
                             }
                             <div class="border border-primary rounded-4 p-3 bg-light">
-                                <div class="small fw-bold text-primary mb-2">Xem trước Mã VietQR Động (Mẫu 55.000 ₫)</div>
-                                <img src="https://img.vietqr.io/image/@(previewBank)-@(previewAcc)-compact2.png?amount=55000&addInfo=TT%20CF-DEMO&accountName=@Uri.EscapeDataString(previewHolder)"
+                                <div class="small fw-bold text-primary mb-2">Xem trước Mã @(f.UseSePayQr ? "SePay QR" : "VietQR") (Mẫu 55.000 ₫)</div>
+                                <img src="@previewQrUrl"
                                      alt="VietQR Preview"
                                      class="rounded-3 border bg-white p-1 shadow-sm"
                                      style="max-height: 175px; object-fit: contain;" />
@@ -243,6 +246,53 @@
                                         </a>
                                     </div>
                                 }
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-4" />
+                    @{
+                        var webhookUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/api/webhooks/sepay";
+                    }
+                    <div class="p-3 border rounded-4 bg-cream">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h6 class="fw-bold mb-0 text-coffee"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Tích hợp SePay Webhook (Tự động xác nhận chuyển khoản)</h6>
+                                <small class="text-muted">Nhận thông báo biến động số dư tự động từ <code>my.sepay.vn</code> và gạch nợ đơn hàng theo thời gian thực.</small>
+                            </div>
+                            <span class="badge @(f.SePayHasApiKey ? "bg-success" : "bg-warning text-dark")">
+                                <i class="bi @(f.SePayHasApiKey ? "bi-shield-check" : "bi-exclamation-triangle") me-1"></i>
+                                @(f.SePayHasApiKey ? "Đã cấu hình API Key" : "Chưa đặt API Key")
+                            </span>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-7">
+                                <label class="form-label small fw-semibold mb-1">Webhook URL (dán vào mục Webhooks trên my.sepay.vn)</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control font-monospace bg-white" id="sePayWebhookUrlInput" value="@webhookUrl" readonly />
+                                    <button type="button" class="btn btn-outline-coffee" onclick="navigator.clipboard?.writeText(document.getElementById('sePayWebhookUrlInput').value); this.textContent='Đã chép';">Chép URL</button>
+                                </div>
+                                <div class="form-text">Kiểu xác thực trên SePay: chọn <strong>API Key</strong> (SePay gửi header <code>Authorization: Apikey &lt;Key&gt;</code>).</div>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label class="form-label small fw-semibold mb-1">Cập nhật SePay API Key (để trống nếu giữ nguyên)</label>
+                                <input type="password" name="SePayApiKey" class="form-control form-control-sm font-monospace" autocomplete="new-password"
+                                       placeholder="@(f.SePayHasApiKey ? "•••••••• (đã lưu, nhập để đổi mới)" : "Nhập Secret API Key từ my.sepay.vn")" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="useSePayQrSwitch" name="UseSePayQr" value="true" checked="@f.UseSePayQr" />
+                                    <input type="hidden" name="UseSePayQr" value="false" />
+                                    <label class="form-check-label small fw-semibold" for="useSePayQrSwitch">Dùng dịch vụ tạo QR SePay (<code>qr.sepay.vn</code>, tự động gắn tiền tố <code>SEVQR</code> cho VietinBank)</label>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="verifyAccSwitch" name="SePayVerifyAccountNumber" value="true" checked="@f.SePayVerifyAccountNumber" />
+                                    <input type="hidden" name="SePayVerifyAccountNumber" value="false" />
+                                    <label class="form-check-label small fw-semibold" for="verifyAccSwitch">Bắt buộc khớp đúng Số tài khoản nhận tiền trên Webhook</label>
+                                </div>
                             </div>
                         </div>
                     </div>

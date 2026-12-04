@@ -42,6 +42,15 @@ public class VietQrService : IVietQrService
 
     public IReadOnlyList<(string Code, string Name)> GetSupportedBanks() => SupportedBanks;
 
+    public static string NormalizePaymentReference(string orderCode)
+    {
+        if (string.IsNullOrWhiteSpace(orderCode))
+            return "SEVQR DATMOC";
+
+        var compact = orderCode.Trim().Replace("-", "").Replace(" ", "").ToUpperInvariant();
+        return $"SEVQR {compact}";
+    }
+
     public VietQrPayloadDto GenerateOrderQr(StoreSettingsDto store, decimal amount, string orderCode)
     {
         var bankCode = ResolveBankCode(store.BankName);
@@ -49,21 +58,27 @@ public class VietQrService : IVietQrService
         var accountNo = !string.IsNullOrWhiteSpace(store.BankAccountNumber) ? store.BankAccountNumber.Trim() : "104878263950";
         var accountHolder = !string.IsNullOrWhiteSpace(store.BankAccountHolder) ? store.BankAccountHolder.Trim().ToUpperInvariant() : "VO VAN THANH DAT";
         var cleanAmount = Math.Max(0, Math.Round(amount, 0));
-        var content = string.IsNullOrWhiteSpace(orderCode) ? "DATMOC CAFE" : $"TT {orderCode.Trim()}";
 
         var amountStr = ((long)cleanAmount).ToString(CultureInfo.InvariantCulture);
+        var content = store.UseSePayQr
+            ? NormalizePaymentReference(orderCode)
+            : (string.IsNullOrWhiteSpace(orderCode) ? "DATMOC CAFE" : $"TT {orderCode.Trim()}");
+
         var encodedInfo = Uri.EscapeDataString(content);
         var encodedHolder = Uri.EscapeDataString(accountHolder);
 
-        var vietQrUrl = $"https://img.vietqr.io/image/{bankCode}-{accountNo}-compact2.png?amount={amountStr}&addInfo={encodedInfo}&accountName={encodedHolder}";
+        var qrUrl = store.UseSePayQr
+            ? $"https://qr.sepay.vn/img?acc={Uri.EscapeDataString(accountNo)}&bank={Uri.EscapeDataString(bankCode)}&amount={amountStr}&des={encodedInfo}&template=compact"
+            : $"https://img.vietqr.io/image/{bankCode}-{accountNo}-compact2.png?amount={amountStr}&addInfo={encodedInfo}&accountName={encodedHolder}";
+
         var fallbackSvg = BuildDeterministicQrSvgDataUri(
             seedText: $"VIETQR|{bankCode}|{accountNo}|{amountStr}|{content}",
-            topLabel: $"VIETQR • {bankCode}",
+            topLabel: store.UseSePayQr ? $"SEPAY QR • {bankCode}" : $"VIETQR • {bankCode}",
             bottomLabel: $"{cleanAmount:N0} VND");
 
         return new VietQrPayloadDto
         {
-            QrImageUrl = vietQrUrl,
+            QrImageUrl = qrUrl,
             FallbackSvgDataUri = fallbackSvg,
             StaticShopQrUrl = !string.IsNullOrWhiteSpace(store.QrImageUrl) ? store.QrImageUrl : "/images/vietinbank-qr.jpg",
             BankCode = bankCode,

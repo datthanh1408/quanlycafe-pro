@@ -17,7 +17,7 @@ namespace CoffeeShop.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -616,6 +616,89 @@ namespace CoffeeShop.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PaymentMethods");
+                });
+
+            modelBuilder.Entity("CoffeeShop.Models.Entities.PaymentTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal?>("Accumulated")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("ExtractedCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("MatchStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ProcessedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RawPayload")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("ReferenceCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("SePayTransactionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SubAccount")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("TransactionDateUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TransferAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("TransferContent")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("TransferType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ProcessedAtUtc");
+
+                    b.HasIndex("SePayTransactionId")
+                        .IsUnique();
+
+                    b.ToTable("PaymentTransactions");
                 });
 
             modelBuilder.Entity("CoffeeShop.Models.Entities.Product", b =>
@@ -1251,6 +1334,16 @@ namespace CoffeeShop.Data.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("CoffeeShop.Models.Entities.PaymentTransaction", b =>
+                {
+                    b.HasOne("CoffeeShop.Models.Entities.Order", "Order")
+                        .WithMany("PaymentTransactions")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("CoffeeShop.Models.Entities.Product", b =>
                 {
                     b.HasOne("CoffeeShop.Models.Entities.Category", "Category")
@@ -1459,6 +1552,8 @@ namespace CoffeeShop.Data.Migrations
             modelBuilder.Entity("CoffeeShop.Models.Entities.Order", b =>
                 {
                     b.Navigation("Items");
+
+                    b.Navigation("PaymentTransactions");
 
                     b.Navigation("StatusHistories");
                 });

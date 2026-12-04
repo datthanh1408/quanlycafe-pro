@@ -267,7 +267,7 @@
         </div>
 
         <!-- Timeline OrderStatusHistory -->
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white border-bottom py-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-coffee me-2"></i>Nhật ký Tiến trình Đơn hàng</h6>
             </div>
@@ -299,6 +299,50 @@
                 }
             </div>
         </div>
+
+        @if (Model.PaymentTransactions.Count > 0)
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-qr-code-scan text-coffee me-2"></i>Giao dịch SePay / Ngân hàng (@Model.PaymentTransactions.Count)</h6>
+                </div>
+                <div class="card-body small d-grid gap-2">
+                    @foreach (var tx in Model.PaymentTransactions)
+                    {
+                        var stClass = tx.MatchStatus switch
+                        {
+                            "Matched" => "bg-success",
+                            "Overpaid" => "bg-info text-dark",
+                            "Underpaid" => "bg-warning text-dark",
+                            _ => "bg-secondary"
+                        };
+                        <div class="p-2 border rounded-3 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong>@tx.Gateway • #@tx.SePayTransactionId</strong>
+                                <span class="badge @stClass">@tx.MatchStatus</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Số tiền nhận:</span>
+                                <strong class="text-coffee">@FormatHelper.Vnd(tx.TransferAmount)</strong>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(tx.ReferenceCode))
+                            {
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Mã tham chiếu NH:</span>
+                                    <code>@tx.ReferenceCode</code>
+                                </div>
+                            }
+                            <div class="text-muted mt-1">@tx.TransferContent</div>
+                            @if (!string.IsNullOrWhiteSpace(tx.Note))
+                            {
+                                <div class="text-secondary fst-italic">@tx.Note</div>
+                            }
+                            <div class="text-muted mt-1">@FormatHelper.DateTimeVn(tx.ProcessedAtUtc, "dd/MM/yyyy HH:mm:ss")</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 

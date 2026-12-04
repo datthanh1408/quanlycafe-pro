@@ -3,6 +3,7 @@ using CoffeeShop.Models.Entities;
 using CoffeeShop.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 
 namespace CoffeeShop.Services;
 
@@ -10,6 +11,7 @@ public interface ISettingService
 {
     Task<StoreSettingsDto> GetStoreSettingsAsync();
     Task UpdateSettingsAsync(Dictionary<string, string> updates);
+    Task<string> GetEffectiveSePayApiKeyAsync();
     Task<List<PaymentMethodConfig>> GetActivePaymentMethodsAsync();
     Task<List<PaymentMethodConfig>> GetAllPaymentMethodsAsync();
     Task TogglePaymentMethodAsync(string code, bool isActive);
@@ -21,11 +23,13 @@ public class SettingService : ISettingService
     private const string CacheKey = "StoreSettings_Cache";
     private readonly AppDbContext _db;
     private readonly IMemoryCache _cache;
+    private readonly IConfiguration? _config;
 
-    public SettingService(AppDbContext db, IMemoryCache cache)
+    public SettingService(AppDbContext db, IMemoryCache cache, IConfiguration? config = null)
     {
         _db = db;
         _cache = cache;
+        _config = config;
     }
 
     public async Task<StoreSettingsDto> GetStoreSettingsAsync()
@@ -41,6 +45,14 @@ public class SettingService : ISettingService
         string GetRaw(string k) => dict.TryGetValue(k, out var v) ? v : "";
         decimal GetDec(string k, decimal def) => dict.TryGetValue(k, out var v) && decimal.TryParse(v, out var d) ? d : def;
         int GetInt(string k, int def) => dict.TryGetValue(k, out var v) && int.TryParse(v, out var i) ? i : def;
+
+        bool GetBool(string k, bool def) => dict.TryGetValue(k, out var v) && bool.TryParse(v, out var b) ? b : def;
+
+        var defaultUseSePayQr = _config?.GetValue<bool>("SePay:UseSePayQr") ?? false;
+        var defaultVerifyAcc = _config?.GetValue<bool>("SePay:VerifyAccountNumber") ?? false;
+        var defaultSePayEnabled = _config?.GetValue<bool?>("SePay:Enabled") ?? true;
+        var dbApiKey = GetRaw("SePayApiKey");
+        var cfgApiKey = _config?["SePay:ApiKey"] ?? "";
 
         var dto = new StoreSettingsDto
         {
@@ -62,6 +74,10 @@ public class SettingService : ISettingService
             BankAccountNumber = Get("BankAccountNumber", "104878263950"),
             BankAccountHolder = Get("BankAccountHolder", "VO VAN THANH DAT"),
             QrImageUrl = Get("QrImageUrl", "/images/vietinbank-qr.jpg"),
+            SePayEnabled = GetBool("SePayEnabled", defaultSePayEnabled),
+            UseSePayQr = GetBool("UseSePayQr", defaultUseSePayQr),
+            SePayVerifyAccountNumber = GetBool("SePayVerifyAccountNumber", defaultVerifyAcc),
+            SePayHasApiKey = !string.IsNullOrWhiteSpace(dbApiKey) || !string.IsNullOrWhiteSpace(cfgApiKey),
             ShippingFee = GetDec("ShippingFee", 15000m),
             FreeShippingThreshold = GetDec("FreeShippingThreshold", 150000m),
             LoyaltyEarnPerVnd = GetInt("LoyaltyEarnPerVnd", 10000),
@@ -140,5 +156,19 @@ public class SettingService : ISettingService
     }
 
     public void InvalidateCache() => _cache.Remove(CacheKey);
+
+    public async Task<string> GetEffectiveSePayApiKeyAsync()
+    {
+        var dbVal = await _db.SystemSettings
+            .AsNoTracking()
+            .Where(s => s.Key == "SePayApiKey")
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync();
+
+        if (!string.IsNullOrWhiteSpace(dbVal))
+            return dbVal.Trim();
+
+        return (_config?["SePay:ApiKey"] ?? string.Empty).Trim();
+    }
 }
 

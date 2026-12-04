@@ -17,7 +17,7 @@ public class AuditService : IAuditService
     // Chỉ lưu các hành động nhạy cảm về tài chính, kho và bảo mật để giảm tải DB
     private static readonly HashSet<string> CriticalActionKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Cancel", "Refund", "Rollback", "Stock", "Inventory", "Shift", "Lock", "Unlock", "Reset", "Delete", "CreateEmployee"
+        "Cancel", "Refund", "Rollback", "Stock", "Inventory", "Shift", "Lock", "Unlock", "Reset", "Delete", "CreateEmployee", "SePay"
     };
 
     public AuditService(AppDbContext db, IHttpContextAccessor http)

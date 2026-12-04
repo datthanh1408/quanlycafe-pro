@@ -171,6 +171,9 @@ public class ReportsSettingsController : Controller
                 BankAccountNumber = dto.BankAccountNumber,
                 BankAccountHolder = dto.BankAccountHolder,
                 ExistingQrImageUrl = dto.QrImageUrl,
+                UseSePayQr = dto.UseSePayQr,
+                SePayVerifyAccountNumber = dto.SePayVerifyAccountNumber,
+                SePayHasApiKey = dto.SePayHasApiKey,
                 ShippingFee = dto.ShippingFee,
                 FreeShippingThreshold = dto.FreeShippingThreshold,
                 LoyaltyEarnPerVnd = dto.LoyaltyEarnPerVnd,
@@ -237,12 +240,19 @@ public class ReportsSettingsController : Controller
             ["BankAccountNumber"] = (form.BankAccountNumber ?? string.Empty).Trim(),
             ["BankAccountHolder"] = (form.BankAccountHolder ?? string.Empty).Trim(),
             ["QrImageUrl"] = qrUrl,
+            ["UseSePayQr"] = form.UseSePayQr.ToString(),
+            ["SePayVerifyAccountNumber"] = form.SePayVerifyAccountNumber.ToString(),
             ["ShippingFee"] = Math.Max(0m, Math.Round(form.ShippingFee, 0)).ToString(CultureInfo.InvariantCulture),
             ["FreeShippingThreshold"] = Math.Max(0m, Math.Round(form.FreeShippingThreshold, 0)).ToString(CultureInfo.InvariantCulture),
             ["LoyaltyEarnPerVnd"] = Math.Max(1000, form.LoyaltyEarnPerVnd).ToString(CultureInfo.InvariantCulture),
             ["LoyaltyRedeemValueVnd"] = Math.Max(1, form.LoyaltyRedeemValueVnd).ToString(CultureInfo.InvariantCulture),
             ["ReservationHoldMinutes"] = Math.Clamp(form.ReservationHoldMinutes, 5, 240).ToString(CultureInfo.InvariantCulture)
         };
+
+        if (!string.IsNullOrWhiteSpace(form.SePayApiKey))
+        {
+            updates["SePayApiKey"] = form.SePayApiKey.Trim();
+        }
 
         await _settingService.UpdateSettingsAsync(updates);
 

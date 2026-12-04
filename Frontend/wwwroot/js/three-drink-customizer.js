@@ -1,8 +1,6 @@
 /* ==========================================================================
    THREE.JS MODULE 2: MÔ PHỎNG 3D LY ĐỒ UỐNG & BÁNH NGỌT TƯƠNG TÁC (/product/{id})
-   Hỗ trợ hình dáng sát thực tế theo từng món (Bakery 4 kiểu riêng, Phin, Espresso,
-   Bạc xỉu/Matcha 2 tầng, Trà trái cây có cam/sả/hoa, Sinh tố xoáy đỉnh)
-   và biến đổi theo Size (S/M/L), Nóng/Lạnh, Mức đá (0-100%), Topping 3D
+   Sửa triệt để lỗi depth-write kính trong suốt & nâng cấp CanvasTexture cho từng món
    ========================================================================== */
 import * as THREE from '../lib/three/three.module.min.js';
 import { OrbitControls } from '../lib/three/OrbitControls.js';
@@ -34,6 +32,202 @@ function detectPreset(productName, isBakery, allowIce) {
     if (n.includes('dưa hấu')) return 'nuoc-ep-dua-hau';
     if (n.includes('sinh tố')) return n.includes('bơ') ? 'sinh-to-bo' : 'sinh-to-xoai';
     return 'default';
+}
+
+function makeCanvasTexture(size, drawFn) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) drawFn(ctx, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('SRGBColorSpace' in THREE) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+    }
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+}
+
+function buildSideTextureForPreset(preset, baseColorHex) {
+    if (preset === 'tra-sua-duong-den') {
+        return {
+            topHex: '#E5BF92',
+            botHex: '#3B1706',
+            tex: makeCanvasTexture(256, (ctx, w, h) => {
+                const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+                baseGrad.addColorStop(0, '#E8C59B');
+                baseGrad.addColorStop(0.68, '#DDB280');
+                baseGrad.addColorStop(0.86, '#7C3A14');
+                baseGrad.addColorStop(1, '#3B1706');
+                ctx.fillStyle = baseGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Vân đường đen chảy mềm tự nhiên quanh thành ly
+                ctx.strokeStyle = 'rgba(72, 26, 6, 0.78)';
+                ctx.lineCap = 'round';
+                const waveCount = 7;
+                for (let i = 0; i < waveCount; i++) {
+                    const x0 = (i + 0.5) * (w / waveCount);
+                    ctx.lineWidth = 7 + (i % 3) * 4;
+                    ctx.beginPath();
+                    ctx.moveTo(x0, h * 0.14 + (i % 2) * 18);
+                    ctx.bezierCurveTo(
+                        x0 - 18, h * 0.36,
+                        x0 + 20, h * 0.58,
+                        x0 - 6, h * 0.88
+                    );
+                    ctx.stroke();
+
+                    ctx.strokeStyle = 'rgba(138, 66, 22, 0.5)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(x0 + 10, h * 0.25);
+                    ctx.quadraticCurveTo(x0 - 10, h * 0.52, x0 + 8, h * 0.84);
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(72, 26, 6, 0.78)';
+                }
+            })
+        };
+    }
+
+    if (preset === 'ca-phe-sua') {
+        return {
+            topHex: '#623518',
+            botHex: '#F3E3C4',
+            tex: makeCanvasTexture(256, (ctx, w, h) => {
+                const g = ctx.createLinearGradient(0, 0, 0, h);
+                g.addColorStop(0, '#5A2E14');
+                g.addColorStop(0.45, '#7A4826');
+                g.addColorStop(0.72, '#CFA57A');
+                g.addColorStop(0.84, '#F3E3C4');
+                g.addColorStop(1, '#EFE0BE');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(243, 227, 196, 0.42)';
+                for (let i = 0; i < 6; i++) {
+                    const x = (i + 0.5) * (w / 6);
+                    ctx.beginPath();
+                    ctx.ellipse(x, h * 0.72, 16, 26, (i % 2 === 0 ? 0.3 : -0.3), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            })
+        };
+    }
+
+    if (preset === 'bac-xiu') {
+        return {
+            topHex: '#C57F3F',
+            botHex: '#FAF3E4',
+            tex: makeCanvasTexture(256, (ctx, w, h) => {
+                const g = ctx.createLinearGradient(0, 0, 0, h);
+                g.addColorStop(0, '#C57F3F');
+                g.addColorStop(0.24, '#D69B62');
+                g.addColorStop(0.4, '#F7EFE0');
+                g.addColorStop(1, '#FAF3E4');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(197, 127, 63, 0.35)';
+                for (let i = 0; i < 8; i++) {
+                    const x = (i + 0.4) * (w / 8);
+                    ctx.beginPath();
+                    ctx.moveTo(x - 10, h * 0.25);
+                    ctx.quadraticCurveTo(x, h * 0.46, x + 10, h * 0.26);
+                    ctx.fill();
+                }
+            })
+        };
+    }
+
+    if (preset === 'matcha-latte') {
+        return {
+            topHex: '#4F7F16',
+            botHex: '#F5EFE2',
+            tex: makeCanvasTexture(256, (ctx, w, h) => {
+                const g = ctx.createLinearGradient(0, 0, 0, h);
+                g.addColorStop(0, '#4E7D15');
+                g.addColorStop(0.4, '#5E9121');
+                g.addColorStop(0.58, '#DFEAD1');
+                g.addColorStop(0.72, '#F5EFE2');
+                g.addColorStop(1, '#F3ECDD');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(79, 127, 22, 0.28)';
+                for (let i = 0; i < 6; i++) {
+                    const x = (i + 0.5) * (w / 6);
+                    ctx.beginPath();
+                    ctx.ellipse(x, h * 0.54, 15, 22, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            })
+        };
+    }
+
+    if (preset === 'tra-sua-khoai-mon') {
+        return {
+            topHex: '#D5BBD9',
+            botHex: '#93669B',
+            tex: makeCanvasTexture(256, (ctx, w, h) => {
+                const g = ctx.createLinearGradient(0, 0, 0, h);
+                g.addColorStop(0, '#D7BEDB');
+                g.addColorStop(0.68, '#CCAED0');
+                g.addColorStop(0.82, '#A478AC');
+                g.addColorStop(1, '#8E6196');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+
+                // Tạo vân khoai môn nghiền tự nhiên ở đáy ly
+                ctx.fillStyle = 'rgba(120, 74, 130, 0.45)';
+                for (let i = 0; i < 18; i++) {
+                    const cx = ((i * 37) % w);
+                    const cy = h * (0.76 + (i % 5) * 0.045);
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, 18, 9, (i % 3) * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            })
+        };
+    }
+
+    return { topHex: baseColorHex, botHex: baseColorHex, tex: null };
+}
+
+function makeLatteArtTexture() {
+    return makeCanvasTexture(256, (ctx, w, h) => {
+        ctx.fillStyle = '#B8763C';
+        ctx.fillRect(0, 0, w, h);
+
+        // Vòng kem trắng Rosetta ở giữa
+        const cx = w / 2, cy = h / 2;
+        ctx.fillStyle = '#FFF9F0';
+        for (let i = 0; i < 5; i++) {
+            const y = cy - 42 + i * 21;
+            const span = 52 - Math.abs(i - 2) * 11;
+            ctx.beginPath();
+            ctx.ellipse(cx, y, span, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Sọc caramel mảnh kéo dọc
+        ctx.strokeStyle = '#C8782A';
+        ctx.lineWidth = 4;
+        for (let c = -2; c <= 2; c++) {
+            ctx.beginPath();
+            ctx.moveTo(cx + c * 22, cy - 68);
+            ctx.quadraticCurveTo(cx + c * 16, cy, cx + c * 22, cy + 68);
+            ctx.stroke();
+        }
+        // Trục giữa tạo hình lá Rosetta
+        ctx.strokeStyle = '#9C541A';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 72);
+        ctx.lineTo(cx, cy + 72);
+        ctx.stroke();
+    });
 }
 
 export function initDrinkCustomizer3D(containerId, initialConfig) {
@@ -76,19 +270,17 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
     controls.autoRotate = !prefersReducedMotion;
     controls.autoRotateSpeed = 1.05;
 
-    // Ánh sáng studio ấm F&B
-    scene.add(new THREE.AmbientLight(0xfff7ed, 1.15));
+    scene.add(new THREE.AmbientLight(0xfff7ed, 1.18));
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
     keyLight.position.set(4, 7, 5);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0xffb36b, 1.25, 14);
+    const rimLight = new THREE.PointLight(0xffb36b, 1.2, 14);
     rimLight.position.set(-3.5, 3, -3);
     scene.add(rimLight);
 
-    // Đế gỗ bàn trưng bày
     const coaster = new THREE.Mesh(
         new THREE.CylinderGeometry(1.38, 1.48, 0.14, 36),
         new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.65 })
@@ -106,11 +298,16 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
 
     function clearModelGroup() {
         const disposedMats = new Set();
+        const disposedTexs = new Set();
         modelGroup.traverse(obj => {
             if (obj.geometry) obj.geometry.dispose();
             if (obj.material) {
                 const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                 mats.forEach(m => {
+                    if (m.map && !disposedTexs.has(m.map)) {
+                        disposedTexs.add(m.map);
+                        m.map.dispose();
+                    }
                     if (!disposedMats.has(m)) {
                         disposedMats.add(m);
                         m.dispose();
@@ -146,29 +343,22 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
     function buildBakeryPreset(preset) {
         if (preset === 'croissant') {
             addPlate(1.25, 0.92);
-            const pastryMat = new THREE.MeshStandardMaterial({ color: 0xc97b28, roughness: 0.52 });
-            const seamMat = new THREE.MeshStandardMaterial({ color: 0x924d12, roughness: 0.6 });
-            // 7 đốt cong tạo dáng bánh sừng bò lưỡi liềm
-            const count = 7;
+            const pastryMat = new THREE.MeshStandardMaterial({ color: 0xc97b28, roughness: 0.54 });
+            const goldenCreaseMat = new THREE.MeshStandardMaterial({ color: 0x9b5114, roughness: 0.62 });
+            // 11 đốt gối khít tạo thân bánh sừng bò lưỡi liềm thuôn hai đầu
+            const count = 11;
             for (let i = 0; i < count; i++) {
                 const t = (i / (count - 1)) * 2 - 1; // -1 .. +1
-                const angle = t * 0.95;
-                const radius = 0.42 * Math.cos(t * 1.08) + 0.12;
-                const x = Math.sin(angle) * 0.68;
+                const angle = t * 1.05;
+                const radius = 0.4 * Math.pow(Math.cos(t * 1.08), 0.72) + 0.08;
+                const x = Math.sin(angle) * 0.72;
                 const z = -Math.cos(angle) * 0.36 + 0.22;
-                const seg = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16), pastryMat);
-                seg.scale.set(0.85, 0.72, 1.08);
-                seg.position.set(x, 0.16 + radius * 0.55, z);
+                const seg = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16), i % 2 === 0 ? pastryMat : goldenCreaseMat);
+                seg.scale.set(0.72, 0.76, 1.05);
+                seg.position.set(x, 0.14 + radius * 0.56, z);
                 seg.rotation.y = -angle;
                 seg.castShadow = true;
                 modelGroup.add(seg);
-
-                if (i < count - 1) {
-                    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.78, 0.025, 8, 18), seamMat);
-                    ring.position.set(x * 0.95, 0.18 + radius * 0.55, z);
-                    ring.rotation.y = Math.PI / 2 - angle;
-                    modelGroup.add(ring);
-                }
             }
             return;
         }
@@ -211,9 +401,9 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
                 mesh.castShadow = true;
                 modelGroup.add(mesh);
             };
-            extrudeLayer(0.11, 0.12, 0xb87a3d, 0.8);   // Đế bánh quy
-            extrudeLayer(0.42, 0.23, 0xfff3d4, 0.45);  // Lớp phô mai kem
-            extrudeLayer(0.08, 0.65, 0xf59e0b, 0.16);  // Sốt chanh dây bóng
+            extrudeLayer(0.11, 0.12, 0xb87a3d, 0.8);
+            extrudeLayer(0.42, 0.23, 0xfff3d4, 0.45);
+            extrudeLayer(0.08, 0.65, 0xf59e0b, 0.16);
 
             const seedMat = new THREE.MeshStandardMaterial({ color: 0x261409, roughness: 0.3 });
             const seedCoords = [[-0.25, 0.12], [-0.1, -0.15], [0.15, 0.05], [-0.35, -0.05], [0.05, 0.16], [0.35, -0.02]];
@@ -252,7 +442,6 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
             return;
         }
 
-        // Mẫu bánh ngọt mặc định
         addPlate();
         const cakeBase = new THREE.Mesh(
             new THREE.CylinderGeometry(0.68, 0.72, 0.56, 28),
@@ -267,9 +456,10 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         for (let i = 0; i < 6; i++) {
             const puff = new THREE.Mesh(
                 new THREE.SphereGeometry(0.1 + (i % 2) * 0.035, 10, 10),
-                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })
+                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false })
             );
             puff.position.set((Math.random() - 0.5) * 0.4, startY + i * 0.16, (Math.random() - 0.5) * 0.4);
+            puff.renderOrder = 9;
             modelGroup.add(puff);
             steamPuffs.push({ mesh: puff, seed: i * 1.1, baseY: startY });
         }
@@ -335,20 +525,15 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         liquid.position.y = offsetY + cupH * 0.44;
         modelGroup.add(liquid);
 
-        // Họa tiết Latte Art + Caramel hoặc Crema Espresso
         if (preset === 'caramel-latte') {
-            const artMat = new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.45 });
-            const foamTop = new THREE.Mesh(new THREE.CircleGeometry(rTop - 0.05, 32), artMat);
+            const artTex = makeLatteArtTexture();
+            const foamTop = new THREE.Mesh(
+                new THREE.CircleGeometry(rTop - 0.045, 32),
+                new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.4 })
+            );
             foamTop.rotation.x = -Math.PI / 2;
             foamTop.position.y = offsetY + cupH * 0.875;
             modelGroup.add(foamTop);
-
-            const caramelMat = new THREE.MeshStandardMaterial({ color: 0xc8782a, roughness: 0.2 });
-            for (let c = -2; c <= 2; c++) {
-                const drizzle = new THREE.Mesh(new THREE.BoxGeometry((rTop - 0.14) * 1.4, 0.015, 0.03), caramelMat);
-                drizzle.position.set(0, offsetY + cupH * 0.885, c * 0.17);
-                modelGroup.add(drizzle);
-            }
         }
 
         const hasFoam = state.toppings.some(t => t.toLowerCase().includes('kem') || t.toLowerCase().includes('macchiato'));
@@ -368,26 +553,28 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         if (includeOrange) {
             const orangeGroup = new THREE.Group();
             const rind = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.32, 0.32, 0.05, 18, 1, false, 0, Math.PI),
+                new THREE.CylinderGeometry(0.28, 0.28, 0.045, 18, 1, false, 0, Math.PI),
                 new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 })
             );
             const pulp = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.27, 0.27, 0.06, 18, 1, false, 0.06, Math.PI - 0.12),
+                new THREE.CylinderGeometry(0.24, 0.24, 0.055, 18, 1, false, 0.06, Math.PI - 0.12),
                 new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3 })
             );
             orangeGroup.add(rind, pulp);
-            orangeGroup.position.set(-0.22, liquidTopY + 0.18, -0.05);
+            orangeGroup.position.set(-rTop * 0.28, liquidTopY + 0.1, -0.05);
             orangeGroup.rotation.set(Math.PI / 2, 0.25, -0.2);
+            orangeGroup.renderOrder = 7;
             modelGroup.add(orangeGroup);
         }
 
         if (includeLemongrass) {
             const stalk = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.055, 0.085, 2.05, 12),
+                new THREE.CylinderGeometry(0.05, 0.075, 1.9, 12),
                 new THREE.MeshStandardMaterial({ color: 0xa3c962, roughness: 0.55 })
             );
-            stalk.position.set(0.3, liquidTopY - 0.35, 0.12);
+            stalk.position.set(rTop * 0.34, liquidTopY - 0.36, 0.1);
             stalk.rotation.z = -0.22;
+            stalk.renderOrder = 7;
             modelGroup.add(stalk);
         }
     }
@@ -396,133 +583,134 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         const isSmoothie = preset === 'sinh-to-bo' || preset === 'sinh-to-xoai';
         const isLowGlass = preset === 'ca-phe-den' || preset === 'ca-phe-sua';
         const isRoundedGlass = preset === 'tra-vai' || preset === 'luc-tra';
+        const isCreamyOpaque =
+            isSmoothie ||
+            preset === 'tra-sua-duong-den' ||
+            preset === 'tra-sua-oolong' ||
+            preset === 'tra-sua-khoai-mon' ||
+            preset === 'bac-xiu' ||
+            preset === 'matcha-latte' ||
+            preset === 'ca-phe-sua' ||
+            preset === 'nuoc-ep-cam' ||
+            preset === 'nuoc-ep-dua-hau';
 
-        const rTop = isLowGlass ? 0.82 : isRoundedGlass ? 0.72 : 0.82;
-        const rBot = isLowGlass ? 0.68 : isRoundedGlass ? 0.56 : 0.56;
-        const glassH = isLowGlass ? 1.55 : isRoundedGlass ? 1.72 : 2.08;
-        const liqH = glassH * 0.83;
+        const rTop = isLowGlass ? 0.8 : isRoundedGlass ? 0.72 : 0.82;
+        const rBot = isLowGlass ? 0.66 : isRoundedGlass ? 0.56 : 0.56;
+        const glassH = isLowGlass ? 1.45 : isRoundedGlass ? 1.72 : 2.06;
+        const liqH = glassH * 0.84;
+        const liqRTop = rTop - 0.045;
+        const liqRBot = rBot - 0.035;
+        const liqBaseY = 0.12;
+        const liquidTopY = liqBaseY + liqH;
 
+        // Vật liệu kính trong suốt: tắt depthWrite & render sau cùng (renderOrder = 10) để không che mất nước bên trong!
         const glassMat = new THREE.MeshPhysicalMaterial({
             color: 0xffffff,
             transparent: true,
-            opacity: 0.28,
+            opacity: 0.22,
             roughness: 0.08,
             metalness: 0.05,
+            depthWrite: false,
             side: THREE.DoubleSide
         });
 
         const cupOuter = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, glassH, 32, 1, true), glassMat);
         cupOuter.position.y = glassH / 2 + 0.02;
-        cupOuter.castShadow = true;
+        cupOuter.renderOrder = 10;
         modelGroup.add(cupOuter);
 
         const glassBase = new THREE.Mesh(
-            new THREE.CylinderGeometry(rBot, rBot * 0.96, 0.12, 32),
+            new THREE.CylinderGeometry(rBot, rBot * 0.96, 0.11, 32),
             glassMat
         );
-        glassBase.position.y = 0.07;
+        glassBase.position.y = 0.065;
+        glassBase.renderOrder = 10;
         modelGroup.add(glassBase);
 
         const rim = new THREE.Mesh(
             new THREE.TorusGeometry(rTop, 0.024, 10, 32),
-            new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 })
+            new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false })
         );
         rim.rotation.x = Math.PI / 2;
         rim.position.y = glassH + 0.02;
+        rim.renderOrder = 11;
         modelGroup.add(rim);
 
-        // Màu chất lỏng cơ sở + điều chỉnh theo topping Espresso / Yến mạch
+        // Điều chỉnh màu chất lỏng theo topping Espresso / Yến mạch
         const hasExtraEspresso = state.toppings.some(t => t.toLowerCase().includes('espresso'));
         const hasOatmilk = state.toppings.some(t => t.toLowerCase().includes('yến mạch') || t.toLowerCase().includes('oat'));
         const liqColor = new THREE.Color(state.liquidColor);
-        if (hasExtraEspresso) liqColor.multiplyScalar(0.72);
+        if (hasExtraEspresso) liqColor.multiplyScalar(0.76);
         if (hasOatmilk) liqColor.lerp(new THREE.Color(0xf3e5d0), 0.32);
 
-        const isLayeredTop =
-            preset === 'ca-phe-sua' ||
-            preset === 'bac-xiu' ||
-            preset === 'matcha-latte' ||
-            preset === 'tra-sua-khoai-mon';
+        const texInfo = buildSideTextureForPreset(preset, '#' + liqColor.getHexString());
+        const liquidGeom = new THREE.CylinderGeometry(liqRTop, liqRBot, liqH, 32);
 
-        if (isLayeredTop) {
-            const splitRatio = preset === 'bac-xiu' ? 0.68 : (preset === 'ca-phe-sua' ? 0.26 : (preset === 'tra-sua-khoai-mon' ? 0.28 : 0.55));
-            const botH = liqH * splitRatio;
-            const topH = liqH - botH;
-            const midR = THREE.MathUtils.lerp(rBot - 0.03, rTop - 0.05, splitRatio);
+        let liquidMesh;
+        if (texInfo.tex) {
+            const topCol = new THREE.Color(texInfo.topHex);
+            const botCol = new THREE.Color(texInfo.botHex);
+            if (hasExtraEspresso) topCol.multiplyScalar(0.8);
+            if (hasOatmilk) topCol.lerp(new THREE.Color(0xf3e5d0), 0.25);
 
-            const botColor =
-                preset === 'tra-sua-khoai-mon' ? 0x8d6992 :
-                preset === 'ca-phe-sua' ? 0xf2e3c6 : 0xf7f2e8;
-            const topColor =
-                preset === 'bac-xiu' ? 0xc07e46 :
-                preset === 'ca-phe-sua' ? 0x5c3419 :
-                preset === 'matcha-latte' ? 0x4d7c0f : 0xc4a6c9;
-
-            const botMesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(midR, rBot - 0.03, botH, 28),
-                new THREE.MeshStandardMaterial({ color: botColor, roughness: 0.28 })
-            );
-            botMesh.position.y = 0.13 + botH / 2;
-            modelGroup.add(botMesh);
-
-            const topMesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(rTop - 0.05, midR, topH, 28),
-                new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.22 })
-            );
-            topMesh.position.y = 0.13 + botH + topH / 2;
-            modelGroup.add(topMesh);
+            const sideMat = new THREE.MeshStandardMaterial({
+                map: texInfo.tex,
+                roughness: 0.28,
+                transparent: false
+            });
+            const topMat = new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.25 });
+            const botMat = new THREE.MeshStandardMaterial({ color: botCol, roughness: 0.3 });
+            liquidMesh = new THREE.Mesh(liquidGeom, [sideMat, topMat, botMat]);
         } else {
-            const liquidMesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(rTop - 0.05, rBot - 0.03, liqH, 32),
-                new THREE.MeshStandardMaterial({
-                    color: liqColor,
-                    roughness: isSmoothie ? 0.55 : 0.2,
-                    transparent: !isSmoothie,
-                    opacity: isSmoothie ? 1.0 : 0.88
-                })
-            );
-            liquidMesh.position.y = 0.13 + liqH / 2;
-            modelGroup.add(liquidMesh);
+            const mat = new THREE.MeshStandardMaterial({
+                color: liqColor,
+                roughness: isSmoothie ? 0.52 : 0.2,
+                transparent: !isCreamyOpaque,
+                opacity: isCreamyOpaque ? 1.0 : 0.78,
+                depthWrite: isCreamyOpaque
+            });
+            liquidMesh = new THREE.Mesh(liquidGeom, mat);
         }
 
-        const liquidTopY = 0.13 + liqH;
+        liquidMesh.position.y = liqBaseY + liqH / 2;
+        liquidMesh.renderOrder = isCreamyOpaque ? 1 : 3;
+        modelGroup.add(liquidMesh);
 
-        // Phin cà phê Inox đặt trên ly cho Cà Phê Đen Đá Mộc
+        // Phin cà phê Inox cho Cà Phê Đen Đá Mộc
         if (preset === 'ca-phe-den') {
             const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.22 });
-            const phinSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.88, 0.04, 28), steelMat);
+            const phinSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.86, 0.04, 28), steelMat);
             phinSaucer.position.y = glassH + 0.04;
-            const phinBody = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.5, 0.62, 28), steelMat);
-            phinBody.position.y = glassH + 0.36;
-            const phinLid = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 28), steelMat);
-            phinLid.position.y = glassH + 0.69;
-            const phinKnob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), steelMat);
-            phinKnob.position.y = glassH + 0.75;
+            const phinBody = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.44, 0.48, 28), steelMat);
+            phinBody.position.y = glassH + 0.29;
+            const phinLid = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 28), steelMat);
+            phinLid.position.y = glassH + 0.55;
+            const phinKnob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), steelMat);
+            phinKnob.position.y = glassH + 0.6;
             modelGroup.add(phinSaucer, phinBody, phinLid, phinKnob);
         }
 
-        // Chóp xoáy kem sinh tố & ẩn ống hút / đá cho Sinh tố
-        if (isSmoothie) {
-            const swirlMat = new THREE.MeshStandardMaterial({ color: liqColor, roughness: 0.45 });
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(rTop * 0.52, 0.34, 24), swirlMat);
-            cone.position.y = liquidTopY + 0.14;
-            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(rTop * 0.42, 0.08, 10, 24), swirlMat);
-            ring1.rotation.x = Math.PI / 2;
-            ring1.position.y = liquidTopY + 0.01;
-            modelGroup.add(cone, ring1);
+        // Bọt kem cà phê nhô nhẹ cho Bạc Xỉu Cốt Dừa
+        if (preset === 'bac-xiu') {
+            const foamCap = new THREE.Mesh(
+                new THREE.SphereGeometry(liqRTop * 0.9, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.45),
+                new THREE.MeshStandardMaterial({ color: 0xc57f3f, roughness: 0.48 })
+            );
+            foamCap.scale.set(1, 0.42, 1);
+            foamCap.position.y = liquidTopY - 0.03;
+            foamCap.renderOrder = 4;
+            modelGroup.add(foamCap);
         }
 
-        // Vân đường đen quanh thành ly
-        if (preset === 'tra-sua-duong-den') {
-            const syrupMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.25 });
-            for (let s = 0; s < 5; s++) {
-                const a = (s / 5) * Math.PI * 2;
-                const streak = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, liqH * 0.72, 8), syrupMat);
-                const rMid = (rTop + rBot) / 2 - 0.05;
-                streak.position.set(Math.cos(a) * rMid, 0.13 + liqH * 0.44, Math.sin(a) * rMid);
-                streak.rotation.set(0.08, a, 0.18);
-                modelGroup.add(streak);
-            }
+        // Chóp xoáy kem sinh tố cho Sinh tố Bơ / Xoài
+        if (isSmoothie) {
+            const swirlMat = new THREE.MeshStandardMaterial({ color: liqColor, roughness: 0.45 });
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(rTop * 0.48, 0.3, 24), swirlMat);
+            cone.position.y = liquidTopY + 0.12;
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(rTop * 0.4, 0.075, 10, 24), swirlMat);
+            ring1.rotation.x = Math.PI / 2;
+            ring1.position.y = liquidTopY;
+            modelGroup.add(cone, ring1);
         }
 
         // Hạt sen dưới đáy ly Ô Long Sen Vàng
@@ -530,28 +718,31 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
             const lotusMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.4 });
             for (let l = 0; l < 12; l++) {
                 const a = l * 1.15;
-                const rad = 0.14 + (l % 3) * 0.11;
+                const rad = 0.14 + (l % 3) * 0.12;
                 const seed = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), lotusMat);
                 seed.scale.set(1.0, 0.82, 1.2);
                 seed.position.set(Math.cos(a) * rad, 0.22 + Math.floor(l / 6) * 0.13, Math.sin(a) * rad);
+                seed.renderOrder = 2;
                 modelGroup.add(seed);
             }
         }
 
         // Quả vải + cánh hoa hồng cho Trà Vải Hoa Hồng
         if (preset === 'tra-vai') {
-            const lycheeMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.25, transparent: true, opacity: 0.86 });
+            const lycheeMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.25 });
             for (let v = 0; v < 3; v++) {
                 const a = v * 2.1;
-                const lychee = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), lycheeMat);
-                lychee.position.set(Math.cos(a) * 0.22, 0.42 + v * 0.2, Math.sin(a) * 0.22);
+                const lychee = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), lycheeMat);
+                lychee.position.set(Math.cos(a) * 0.22, 0.4 + v * 0.2, Math.sin(a) * 0.22);
+                lychee.renderOrder = 2;
                 modelGroup.add(lychee);
             }
             const petalMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4, side: THREE.DoubleSide });
             for (let rp = 0; rp < 3; rp++) {
                 const petal = new THREE.Mesh(new THREE.CircleGeometry(0.11, 10), petalMat);
                 petal.rotation.set(-Math.PI / 2 + 0.2, 0, rp);
-                petal.position.set((rp - 1) * 0.16, liquidTopY + 0.03, (rp % 2 - 0.5) * 0.15);
+                petal.position.set((rp - 1) * 0.16, liquidTopY + 0.04, (rp % 2 - 0.5) * 0.15);
+                petal.renderOrder = 7;
                 modelGroup.add(petal);
             }
         }
@@ -561,15 +752,17 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
             const leafMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.55, side: THREE.DoubleSide });
             for (let lf = 0; lf < 6; lf++) {
                 const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.07), leafMat);
-                leaf.position.set((Math.random() - 0.5) * 0.45, 0.24 + lf * 0.04, (Math.random() - 0.5) * 0.45);
+                leaf.position.set((Math.random() - 0.5) * 0.4, 0.24 + lf * 0.04, (Math.random() - 0.5) * 0.4);
                 leaf.rotation.set(0.3 * lf, lf, 0.2);
+                leaf.renderOrder = 2;
                 modelGroup.add(leaf);
             }
             const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
             for (let fl = 0; fl < 3; fl++) {
                 const flw = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), flowerMat);
                 flw.scale.set(1, 0.45, 1);
-                flw.position.set((fl - 1) * 0.22, liquidTopY + 0.02, (fl % 2 - 0.5) * 0.18);
+                flw.position.set((fl - 1) * 0.2, liquidTopY + 0.03, (fl % 2 - 0.5) * 0.18);
+                flw.renderOrder = 7;
                 modelGroup.add(flw);
             }
         }
@@ -580,8 +773,9 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
             for (let m = 0; m < 3; m++) {
                 const mint = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), mintMat);
                 mint.scale.set(1.5, 0.25, 0.9);
-                mint.position.set(0.12 * (m - 1), liquidTopY + 0.05, 0.06 * m);
+                mint.position.set(0.12 * (m - 1), liquidTopY + 0.04, 0.06 * m);
                 mint.rotation.set(0.25, m * 1.1, 0.2);
+                mint.renderOrder = 7;
                 modelGroup.add(mint);
             }
         }
@@ -591,62 +785,66 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
             addCitrusAndLemongrass(rTop, liquidTopY, true, true);
         }
 
-        // Ống hút (chỉ hiện cho đồ uống đá thông thường trừ sinh tố/nước ép/cà phê phin)
+        // Ống hút
         const showStraw = !isSmoothie && preset !== 'ca-phe-den' && preset !== 'nuoc-ep-cam' && preset !== 'nuoc-ep-dua-hau';
         if (showStraw) {
             const straw = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.048, 0.048, glassH + 0.45, 14),
+                new THREE.CylinderGeometry(0.045, 0.045, glassH + 0.44, 14),
                 new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.5 })
             );
-            straw.position.set(0.22, glassH * 0.64, 0.08);
+            straw.position.set(0.22, glassH * 0.66, 0.08);
             straw.rotation.z = -0.14;
+            straw.renderOrder = 5;
             modelGroup.add(straw);
         }
 
-        // Đá viên 3D nổi theo đúng tỉ lệ 0 / 30 / 50 / 70 / 100% (ẩn mặc định ở Sinh tố / Nước ép cam-dưa hấu)
+        // Đá viên 3D nổi rõ trên mặt chất lỏng theo đúng % (0 / 30 / 50 / 70 / 100)
         const skipIce = isSmoothie || preset === 'nuoc-ep-cam' || preset === 'nuoc-ep-dua-hau';
         const iceCount = skipIce ? 0 : Math.round((Math.max(0, Math.min(100, state.icePercent)) / 100) * 10);
         if (iceCount > 0) {
             const iceMat = new THREE.MeshPhysicalMaterial({
-                color: 0xe8f7ff,
+                color: 0xf4fbff,
                 transparent: true,
-                opacity: 0.68,
-                roughness: 0.12
+                opacity: 0.72,
+                roughness: 0.1
             });
 
             for (let i = 0; i < iceCount; i++) {
-                const cube = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.21, 0.23), iceMat);
+                const cube = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.2, 0.23), iceMat);
                 const angle = (i / Math.max(1, iceCount)) * Math.PI * 2 + (i % 2) * 0.4;
-                const r = (i % 3 === 0) ? 0.14 : rTop * 0.42;
-                const yPos = (liquidTopY - 0.14) - Math.floor(i / 5) * 0.22;
+                const r = (i % 3 === 0) ? 0.14 : rTop * 0.44;
+                const yPos = (liquidTopY - 0.06) - Math.floor(i / 5) * 0.16;
                 cube.position.set(Math.cos(angle) * r, yPos, Math.sin(angle) * r);
                 cube.rotation.set(i * 0.5, i * 0.8, i * 0.3);
+                cube.renderOrder = 6;
                 modelGroup.add(cube);
                 iceMeshes.push({ mesh: cube, baseY: yPos, phase: i * 0.9 });
             }
         }
 
-        // Topping Trân châu đen / trắng / Thạch (mặc định có trân châu đen cho Trà sữa Đường đen)
+        // Topping Trân châu đen / trắng / Thạch (đặt vòng ngoài áp sát thành ly bên trong để thấy rõ cả ở trà sữa đặc!)
         const hasBlackBoba = state.toppings.some(t => t.toLowerCase().includes('trân châu đen')) || preset === 'tra-sua-duong-den';
         const hasWhiteBoba = state.toppings.some(t => t.toLowerCase().includes('trân châu trắng'));
         const hasJelly = state.toppings.some(t => t.toLowerCase().includes('thạch'));
 
         if (hasBlackBoba || hasWhiteBoba) {
-            const pearlsCount = 20;
-            for (let p = 0; p < pearlsCount; p++) {
+            const outerPearls = 18;
+            for (let p = 0; p < outerPearls; p++) {
                 const isWhite = hasWhiteBoba && (!hasBlackBoba || p % 2 === 1);
                 const pearl = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.08, 10, 10),
+                    new THREE.SphereGeometry(0.075, 10, 10),
                     new THREE.MeshStandardMaterial({
-                        color: isWhite ? 0xfff8eb : 0x1a0f0a,
-                        roughness: 0.15,
-                        transparent: isWhite,
-                        opacity: isWhite ? 0.85 : 1.0
+                        color: isWhite ? 0xfff8eb : 0x1c0f08,
+                        roughness: 0.14
                     })
                 );
-                const a = p * 1.45;
-                const rad = 0.11 + (p % 4) * 0.1;
-                pearl.position.set(Math.cos(a) * rad, 0.22 + Math.floor(p / 9) * 0.12, Math.sin(a) * rad);
+                const row = Math.floor(p / 9);
+                const y = 0.2 + row * 0.14;
+                const rAtY = THREE.MathUtils.lerp(liqRBot, liqRTop, (y - liqBaseY) / liqH);
+                const rad = isCreamyOpaque ? (rAtY - 0.025) : (0.14 + (p % 4) * 0.095);
+                const a = (p % 9) * ((Math.PI * 2) / 9) + row * 0.35;
+                pearl.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+                pearl.renderOrder = 2;
                 modelGroup.add(pearl);
             }
         }
@@ -654,10 +852,12 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         if (hasJelly) {
             const jellyMat = new THREE.MeshStandardMaterial({ color: 0x3b1e0e, roughness: 0.2 });
             for (let j = 0; j < 10; j++) {
-                const jCube = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.13), jellyMat);
-                const a = j * 0.9;
-                jCube.position.set(Math.cos(a) * 0.3, 0.36 + (j % 2) * 0.12, Math.sin(a) * 0.3);
+                const jCube = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), jellyMat);
+                const a = j * ((Math.PI * 2) / 10);
+                const rad = isCreamyOpaque ? (liqRBot - 0.01) : 0.3;
+                jCube.position.set(Math.cos(a) * rad, 0.38 + (j % 2) * 0.12, Math.sin(a) * rad);
                 jCube.rotation.set(j, j * 0.4, 0);
+                jCube.renderOrder = 2;
                 modelGroup.add(jCube);
             }
         }
@@ -667,22 +867,24 @@ export function initDrinkCustomizer3D(containerId, initialConfig) {
         if (hasPeach) {
             const peachMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
             for (let k = 0; k < 3; k++) {
-                const wedge = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12, 1, false, 0, Math.PI * 0.8), peachMat);
+                const wedge = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12, 1, false, 0, Math.PI * 0.8), peachMat);
                 const a = (k / 3) * Math.PI * 2;
-                wedge.position.set(Math.cos(a) * 0.32, liquidTopY - 0.12, Math.sin(a) * 0.32);
+                wedge.position.set(Math.cos(a) * 0.32, liquidTopY - 0.02, Math.sin(a) * 0.32);
                 wedge.rotation.set(0.4, a, 0.3);
+                wedge.renderOrder = 7;
                 modelGroup.add(wedge);
             }
         }
 
-        // Topping Kem phô mai Macchiato (mặc định có ở Trà Ô Long Sen Vàng Macchiato hoặc khi chọn Topping Kem)
+        // Topping Kem phô mai Macchiato
         const hasFoam = state.toppings.some(t => t.toLowerCase().includes('kem') || t.toLowerCase().includes('macchiato')) || preset === 'tra-sen';
         if (hasFoam) {
             const foam = new THREE.Mesh(
                 new THREE.CylinderGeometry(rTop - 0.03, rTop - 0.05, 0.24, 32),
                 new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.48 })
             );
-            foam.position.y = liquidTopY + 0.08;
+            foam.position.y = liquidTopY + 0.09;
+            foam.renderOrder = 8;
             modelGroup.add(foam);
         }
     }

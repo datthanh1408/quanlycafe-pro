@@ -1,9 +1,11 @@
 @model Order
 @inject CoffeeShop.Services.IVietQrService VietQrService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewData["Title"] = "Đặt hàng thành công & Thanh toán VietQR";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
     var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
+    bool allowDevSimulate = Configuration.GetValue<bool>("SePay:AllowDevSimulate");
 }
 
 <div class="container py-5">
@@ -78,9 +80,16 @@
                         </div>
 
                         <div class="mt-3">
-                            <button type="button" id="btnSimulateQrPaid" data-order-code="@Model.Code" class="btn btn-success fw-bold w-100 py-2">
-                                <i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)
-                            </button>
+                            <div id="sepayWaitingState" class="small text-primary fw-semibold mb-2">
+                                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                Đang chờ hệ thống tự động xác nhận chuyển khoản (SePay)...
+                            </div>
+                            @if (allowDevSimulate)
+                            {
+                                <button type="button" id="btnSimulateQrPaid" data-order-code="@Model.Code" class="btn btn-outline-success btn-sm fw-semibold w-100 py-2">
+                                    <i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)
+                                </button>
+                            }
                             <div id="qrVerifyMsg" class="small mt-2"></div>
                         </div>
                     </div>
@@ -99,40 +108,80 @@
 
 @section Scripts {
     <script>
-        document.getElementById('btnSimulateQrPaid')?.addEventListener('click', async function () {
-            const btn = this;
-            const orderCode = btn.dataset.orderCode;
-            const msgEl = document.getElementById('qrVerifyMsg');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang kiểm tra giao dịch VietQR...';
+        (function () {
+            const orderCode = '@Model.Code';
+            const isAlreadyPaid = @(Model.PaymentStatus == PaymentStatus.Paid ? "true" : "false");
+            if (isAlreadyPaid) return;
 
-            try {
-                const res = await fetch('/api/payment/simulate-qr-paid', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ orderCode })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    const badge = document.getElementById('succPaymentBadge');
-                    if (badge) {
-                        badge.className = 'badge bg-success';
-                        badge.textContent = 'Đã thanh toán (VietQR)';
-                    }
-                    btn.className = 'btn btn-outline-success fw-bold w-100 py-2';
-                    btn.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i>Đã xác nhận thanh toán thành công!';
-                    if (msgEl) {
-                        msgEl.innerHTML = '<span class="text-success fw-semibold">Hệ thống đã ghi nhận thanh toán và báo về quầy pha chế!</span>';
-                    }
-                } else {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)';
-                    if (msgEl) msgEl.innerHTML = `<span class="text-danger">${data.message || 'Lỗi xác nhận'}</span>`;
+            document.body.dataset.watchOrderCode = orderCode;
+            window.DatMocRealtime?.joinOrderGroup(orderCode);
+
+            let pollTimer = null;
+
+            function markAsPaidUi(detailText) {
+                if (pollTimer) {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
                 }
-            } catch (e) {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Tôi đã chuyển khoản QR (Xác nhận tự động)';
+                const badge = document.getElementById('succPaymentBadge');
+                if (badge) {
+                    badge.className = 'badge bg-success';
+                    badge.textContent = 'Đã thanh toán';
+                }
+                const qrBox = document.getElementById('vietQrPaymentBox');
+                if (qrBox) {
+                    qrBox.className = 'border border-success rounded-4 p-4 mb-4 bg-success bg-opacity-10 shadow-sm';
+                    qrBox.innerHTML = `
+                        <div class="text-success mb-2"><i class="bi bi-patch-check-fill fs-1"></i></div>
+                        <h2 class="h5 fw-bold text-success mb-1">Thanh toán chuyển khoản thành công!</h2>
+                        <div class="small text-dark">${detailText || 'Hệ thống đã tự động ghi nhận giao dịch và chuyển thông tin về quầy pha chế.'}</div>`;
+                }
             }
-        });
+
+            window.DatMocRealtime?.onOrderPaid((payload) => {
+                if (payload?.orderCode === orderCode) {
+                    markAsPaidUi(`Đã nhận chuyển khoản qua ${payload.gateway || 'SePay'} thành công.`);
+                }
+            });
+
+            async function checkPaymentStatus() {
+                try {
+                    const res = await fetch('/api/payment/status/' + encodeURIComponent(orderCode), { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data.isPaid) {
+                        markAsPaidUi(`Đã xác nhận bởi ${data.paymentConfirmedBy || 'SePay Auto'}.`);
+                    }
+                } catch (_) { }
+            }
+
+            pollTimer = setInterval(checkPaymentStatus, 4000);
+
+            document.getElementById('btnSimulateQrPaid')?.addEventListener('click', async function () {
+                const btn = this;
+                const msgEl = document.getElementById('qrVerifyMsg');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang mô phỏng giao dịch...';
+
+                try {
+                    const res = await fetch('/api/payment/simulate-qr-paid', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ orderCode })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        markAsPaidUi(data.message);
+                    } else {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)';
+                        if (msgEl) msgEl.innerHTML = `<span class="text-danger">${data.message || 'Lỗi xác nhận'}</span>`;
+                    }
+                } catch (e) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng đã nhận tiền QR (Chế độ Dev)';
+                }
+            });
+        })();
     </script>
 }

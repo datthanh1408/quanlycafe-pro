@@ -1,9 +1,11 @@
 @model Order
 @inject CoffeeShop.Services.IVietQrService VietQrService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewData["Title"] = $"Đơn hàng {Model.Code}";
     var store = ViewBag.Store as StoreSettingsDto ?? new StoreSettingsDto();
     var qrPayload = VietQrService.GenerateOrderQr(store, Model.Total, Model.Code);
+    bool allowDevSimulate = Configuration.GetValue<bool>("SePay:AllowDevSimulate");
     var steps = Model.OrderType == OrderType.Delivery
         ? new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Delivering, OrderStatus.Completed }
         : new[] { OrderStatus.Pending, OrderStatus.Brewing, OrderStatus.Completed };
@@ -132,10 +134,17 @@
                              style="max-height: 200px;" />
                         <div class="small text-muted">@qrPayload.BankName • <strong>@qrPayload.AccountNumber</strong></div>
                         <div class="small mb-2">Nội dung CK: <strong class="badge bg-dark font-monospace">@qrPayload.TransferContent</strong></div>
-                        <button type="button" id="btnTrackQrPaid" class="btn btn-sm btn-success fw-semibold w-100"
-                                onclick="fetch('/api/payment/simulate-qr-paid', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({orderCode:'@Model.Code'})}).then(()=>location.reload())">
-                            <i class="bi bi-check2-circle me-1"></i>Xác nhận đã chuyển khoản QR
-                        </button>
+                        <div class="small text-primary fw-semibold mb-2">
+                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                            Đang chờ tự động xác nhận (SePay)...
+                        </div>
+                        @if (allowDevSimulate)
+                        {
+                            <button type="button" id="btnTrackQrPaid" class="btn btn-sm btn-outline-success fw-semibold w-100"
+                                    onclick="fetch('/api/payment/simulate-qr-paid', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({orderCode:'@Model.Code'})}).then(()=>location.reload())">
+                                <i class="bi bi-wrench-adjustable me-1"></i>Mô phỏng nhận tiền (Dev)
+                            </button>
+                        }
                     </div>
                 }
 
@@ -185,12 +194,43 @@
 
 @section Scripts {
     <script>
-        window.DatMocRealtime?.onStatusChanged((payload) => {
-            if (!payload.code || payload.code === '@Model.Code' || payload.polled) {
-                window.DatMocRealtime.showToast('Cập nhật đơn hàng', 'Trạng thái đơn của bạn vừa được cập nhật!', 'primary');
+        (function () {
+            const orderCode = '@Model.Code';
+            document.body.dataset.watchOrderCode = orderCode;
+            window.DatMocRealtime?.joinOrderGroup(orderCode);
+
+            function handleRefresh(title, msg, variant) {
+                window.DatMocRealtime?.showToast(title, msg, variant);
                 setTimeout(() => location.reload(), 900);
             }
-        });
+
+            window.DatMocRealtime?.onStatusChanged((payload) => {
+                if (!payload.code || payload.code === orderCode || payload.polled) {
+                    handleRefresh('Cập nhật đơn hàng', 'Trạng thái đơn của bạn vừa được cập nhật!', 'primary');
+                }
+            });
+
+            window.DatMocRealtime?.onOrderPaid((payload) => {
+                if (payload?.orderCode === orderCode) {
+                    handleRefresh('Thanh toán thành công', 'Hệ thống đã tự động xác nhận giao dịch chuyển khoản.', 'success');
+                }
+            });
+
+            const isUnpaidActive = @((Model.PaymentStatus == PaymentStatus.Unpaid && Model.Status != OrderStatus.Cancelled) ? "true" : "false");
+            if (isUnpaidActive) {
+                const timer = setInterval(async () => {
+                    try {
+                        const res = await fetch('/api/payment/status/' + encodeURIComponent(orderCode), { cache: 'no-store' });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (data.isPaid) {
+                            clearInterval(timer);
+                            location.reload();
+                        }
+                    } catch (_) { }
+                }, 4000);
+            }
+        })();
     </script>
 }
 
