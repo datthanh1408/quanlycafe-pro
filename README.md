@@ -163,13 +163,17 @@ Bảng dưới đây đối chiếu từng tiêu chí chấm điểm của giả
 
 ## 5. Hình ảnh minh họa nổi bật
 
-| Trang chủ 3D (Desktop) | Thực đơn & Thao tác `"Thêm vào giỏ"` |
+| Trang chủ Không gian 3D (Desktop) | Tùy chỉnh Ly đồ uống 3D (Three.js) |
 | :---: | :---: |
-| ![Trang chủ Desktop](docs/screenshots/home-desktop.png) | ![Thực đơn Desktop](docs/screenshots/menu-desktop.png) |
+| ![Trang chủ Desktop](docs/screenshots/home-desktop.png) | ![Tùy chỉnh Ly đồ uống 3D](docs/screenshots/drink-3d-customizer.png) |
+| **Thanh toán QR tự động (SePay Webhook)** | **Chatbox AI Hỗ trợ khách hàng (ML.NET)** |
+| ![Thanh toán QR SePay](docs/screenshots/sepay-qr-payment.png) | ![Chatbox AI Hỗ trợ](docs/screenshots/chatbot-desktop.png) |
 | **Đặt bàn 3D theo khung giờ** | **Chế độ Sơ đồ 2D dự phòng (khi tắt WebGL)** |
 | ![Đặt bàn 3D Desktop](docs/screenshots/reservation-3d-desktop.png) | ![Đặt bàn 2D Fallback](docs/screenshots/reservation-2d-fallback.png) |
-| **Trợ lý tư vấn khách hàng (không lộ kỹ thuật ML)** | **Giao diện Di động (Mobile `390×844`)** |
-| ![Chatbot Desktop](docs/screenshots/chatbot-desktop.png) | ![Trang chủ Mobile](docs/screenshots/home-mobile.png) |
+
+**Giao diện Di động (`390×844`):**
+
+![Trang chủ Mobile](docs/screenshots/home-mobile.png)
 
 ---
 
